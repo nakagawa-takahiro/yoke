@@ -851,7 +851,7 @@ function Nav({ openCount }: { openCount: number }) {
   const settingsQ = useQuery(["settings"], () => call<any>("settings_get"), []);
   const warnTokens = Number(settingsQ.data?.contextWarnTokens ?? 200_000);
   const projects = useQuery(["projects"], () => call<any[]>("project_list", {}), []);
-  // 既定は稼働中のrunが多いプロジェクト（なければ一覧の先頭）。新しい作業の既定と同じ（DEC-192）
+  // 起動時は「すべてのプロジェクト」。選択が空になったときだけ、稼働中のrunが多いプロジェクト（なければ一覧の先頭）を出す（DEC-192）
   const defaultPid = useMemo(() => defaultProjectId(projects.data), [projects.data]);
   // "__all__"：すべてのプロジェクトのセッションを横断して表示する
   const allMode = selectedProjectId === ALL;

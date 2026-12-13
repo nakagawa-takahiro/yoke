@@ -166,7 +166,8 @@ export const useUi = create<UiState>((set, get) => ({
   history: [],
   future: [],
   mode: "real",
-  selectedProjectId: null,
+  // 起動時のサイドメニューは「すべてのプロジェクト」から始める
+  selectedProjectId: ALL_PROJECTS,
   paletteOpen: false,
   paletteMode: "goto",
   helpOpen: false,
