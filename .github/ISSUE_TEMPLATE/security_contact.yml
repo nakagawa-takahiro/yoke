@@ -1,0 +1,14 @@
+name: Request a private security contact / 非公開の報告窓口
+description: Request a private channel without disclosing a finding / 内容を公開せずに窓口だけを依頼
+title: Private security contact request
+body:
+  - type: markdown
+    attributes:
+      value: "This issue is only a request for a private reporting channel. Do not include vulnerability details, affected private paths, logs, files, or exploit code. / このIssueでは非公開の報告窓口だけを依頼します。指摘の内容・個人パス・ログ・ファイル・攻撃コードは書かないでください。"
+  - type: checkboxes
+    id: acknowledgement
+    attributes:
+      label: Private contact / 非公開の連絡
+      options:
+        - label: I would like a private channel and have not included any finding details. / 詳細を書かず、非公開の窓口を希望します。
+          required: true

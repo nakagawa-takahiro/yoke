@@ -1,0 +1,9 @@
+[package]
+name = "yoke-bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Tiny helper invoked by Claude Code hooks/status line; forwards JSON to the local yoke receiver."
+
+[dependencies]

@@ -1,0 +1,181 @@
+// ワークスペースの表示状態（タブ・分割・右パネル）。この端末の表示上の便宜なのでlocalStorageへ保存する
+// （モード別。読めない環境では空のワークスペースから始める）。CLIプロセスの状態はここに持たない。
+import { create } from "zustand";
+import { call } from "../../shared/ipc";
+import { usePanels } from "../../shared/panels";
+import * as reg from "../terminal/registry";
+import * as L from "./layout";
+import type { TaskDraft } from "../projects/taskDraft";
+
+/** 閉じる前の確認（未保存のタスク／実行中のプロセスがあるシェル）。 */
+export interface CloseConfirm {
+  title: string;
+  confirmLabel: string;
+  message: string;
+  items: string[];
+  onConfirm: () => void;
+}
+
+interface WsState {
+  ws: L.Workspace;
+  storageKey: string | null;
+  sideOpen: boolean;
+  /** runごとに、ユーザーが最後に見た活動の更新時刻（タブの「新着」表示用・保存しない） */
+  seen: Record<string, string>;
+  /** 編集内容はペイン別にメモリで保持。localStorageには保存しない。 */
+  taskDrafts: Record<string, TaskDraft>;
+  setTaskDraft: (key: string, draft: TaskDraft) => void;
+  apply: (f: (ws: L.Workspace) => L.Workspace) => void;
+  load: (mode: string, dataDir?: string) => void;
+  setSideOpen: (v: boolean) => void;
+  markSeen: (entries: Record<string, string>) => void;
+  confirm: CloseConfirm | null;
+  setConfirm: (c: CloseConfirm | null) => void;
+  /** ペイン領域の 幅/高さ（px）。一覧表示「自動」に使う。表示前は null */
+  aspect: number | null;
+  setAspect: (a: number) => void;
+  setArrange: (a: L.Arrange) => void;
+}
+
+/** 縦横比のわずかな変化で並べ直さない（ウィンドウのリサイズ中の揺れを抑える） */
+function aspectChanged(a: number | null, b: number): boolean {
+  return !a || Math.abs(Math.log(b / a)) > 0.03;
+}
+
+// モード（実データ/デモ）と保存先ごとに分ける（YOKE_DATA_DIRで切り替えた検証用データの配置を混ぜない）
+function keyFor(mode: string, dataDir = "") {
+  let h = 0;
+  for (let i = 0; i < dataDir.length; i++) h = (h * 31 + dataDir.charCodeAt(i)) >>> 0;
+  return `yoke.workspace.v1.${mode}.${h.toString(36)}`;
+}
+let timer: ReturnType<typeof setTimeout> | null = null;
+
+function persist() {
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => {
+    const s = useWorkspace.getState();
+    if (!s.storageKey) return;
+    try {
+      localStorage.setItem(s.storageKey, JSON.stringify({ ws: s.ws, sideOpen: s.sideOpen }));
+    } catch {
+      /* 保存できない環境では次回は空から始める */
+    }
+  }, 300);
+}
+
+export const useWorkspace = create<WsState>((set, get) => ({
+  ws: L.emptyWorkspace(),
+  storageKey: null,
+  sideOpen: true,
+  seen: {},
+  taskDrafts: {},
+  setTaskDraft: (key, draft) => set((s) => ({ taskDrafts: { ...s.taskDrafts, [key]: draft } })),
+  confirm: null,
+  setConfirm: (c) => set({ confirm: c }),
+  aspect: null,
+  setAspect: (a) => {
+    if (!Number.isFinite(a) || a <= 0 || !aspectChanged(get().aspect, a)) return;
+    set({ aspect: a });
+  },
+  setArrange: (a) => get().apply((ws) => L.setArrange(ws, a)),
+  apply: (f) => {
+    const cur = get().ws;
+    const next = f(cur);
+    if (next === cur) return;
+    const paneIds = new Set(next.tabs.flatMap((t) => L.panesOf(t.root)).filter((p) => p.view?.type === "task").map((p) => p.id));
+    const taskDrafts = Object.fromEntries(Object.entries(get().taskDrafts).filter(([key]) => key.startsWith("task:") || paneIds.has(key)));
+    set({ ws: next, taskDrafts });
+    persist();
+    // ワークスペースから外れたシェルは終了する（閉じる操作は事前に実行中プロセスを確認している）。
+    // シェルは一覧に出ないため、表示されないまま動き続けないようにする
+    const gone = L.allShellIds(cur).filter((id) => !L.allShellIds(next).includes(id));
+    for (const id of gone) {
+      call("shell_close", { id, force: true }).catch(() => {});
+      reg.dispose(id);
+    }
+  },
+  load: (mode, dataDir) => {
+    const key = keyFor(mode, dataDir);
+    if (get().storageKey === key) return;
+    let ws = L.emptyWorkspace();
+    let sideOpen = true;
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        const v = JSON.parse(raw);
+        ws = L.deserialize(v?.ws);
+        sideOpen = v?.sideOpen !== false;
+      }
+    } catch {
+      ws = L.emptyWorkspace();
+    }
+    // 読込前に開かれたrun（起動直後の通知クリックなど）は失わない
+    for (const r of L.allRunIds(get().ws)) ws = L.openRun(ws, r);
+    for (const t of get().ws.tabs) for (const p of L.panesOf(t.root)) if (p.view) ws = L.openView(ws, p.view);
+    set({ ws, sideOpen, storageKey: key });
+  },
+  setSideOpen: (v) => {
+    // 幅が足りないときは後から開いた方を出す（DEC-160）
+    if (v && !get().sideOpen) usePanels.getState().opened("side");
+    set({ sideOpen: v });
+    persist();
+  },
+  markSeen: (entries) => {
+    const cur = get().seen;
+    if (Object.entries(entries).every(([k, v]) => cur[k] === v)) return;
+    set({ seen: { ...cur, ...entries } });
+  },
+}));
+
+/**
+ * ページのペイン（DEC-127）の中で始まった操作。ペインの中のページは useUi の navigate でページを移るので、
+ * 直前の操作がそのペインの中なら、メイン画面ではなくそのペインの中で移る。ほかの場所を押すと消える。
+ */
+let paneNav: { tabId: string; paneId: string } | null = null;
+export function markPaneNav(tabId: string, paneId: string) {
+  paneNav = { tabId, paneId };
+}
+export function clearPaneNav() {
+  paneNav = null;
+}
+/** ページへ移る先のペイン（まだワークスペースにあるものだけ） */
+export function paneNavTarget(): { tabId: string; paneId: string } | null {
+  if (!paneNav) return null;
+  const found = L.findPane(useWorkspace.getState().ws, paneNav.paneId);
+  if (!found || found.pane.view?.type !== "page") {
+    paneNav = null;
+    return null;
+  }
+  return { tabId: found.tab.id, paneId: found.pane.id };
+}
+
+/**
+ * 会話を開く場所。ページ内で押した場所を優先し、サイドメニューなどからはフォーカス中のページを使う。
+ * 分割などで開いたタスクの表示も使う（DEC-154）。ただし未保存の編集があれば置き換えない（編集はペインごとに持つため）。
+ */
+export function sessionNavTarget(): { tabId: string; paneId: string } | null {
+  const into = paneNavTarget();
+  if (into) return into;
+  const s = useWorkspace.getState();
+  const p = L.focusedPane(s.ws);
+  if (!s.ws.active || !p || !L.isSessionSource(p)) return null;
+  if (p.view?.type === "task" && s.taskDrafts[p.id]?.dirty) return null;
+  return { tabId: s.ws.active, paneId: p.id };
+}
+
+export function wsApply(f: (ws: L.Workspace) => L.Workspace) {
+  useWorkspace.getState().apply(f);
+}
+
+export function openRunInWorkspace(runId: string, where: L.OpenWhere = "auto", into?: { tabId: string; paneId: string } | null, continues?: string[]) {
+  wsApply((ws) => L.openRun(ws, runId, where, into, continues));
+}
+
+/** 新規タブ/分割。空のペインを作り、そこで開く内容を選ぶ。 */
+export function newEmptyPane(where: "tab" | L.Dir) {
+  wsApply((ws) => {
+    const t = L.activeTab(ws);
+    if (where === "tab" || !t) return L.addTab(ws, null);
+    return L.splitPane(ws, t.id, t.focus, where, null);
+  });
+}

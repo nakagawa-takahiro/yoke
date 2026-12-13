@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>yoke — Iceberg</title>
+  <desc>A compact asymmetric iceberg, divided by a clear waterline. Three broad flat planes in the application's Iceberg snow, blue, and cyan on navy.</desc>
+  <rect x="80" y="90" width="864" height="864" rx="196" fill="#0f1117" opacity=".18"/>
+  <rect x="80" y="80" width="864" height="864" rx="196" fill="#161821"/>
+  <rect x="82" y="82" width="860" height="860" rx="194" fill="none" stroke="#1e2132" stroke-width="4"/>
+  <path d="M235 450L279 389Q284 381 293 376L353 340Q362 335 369 328L461 230Q474 217 486 231L551 299Q567 316 585 332L526 452H240Q230 452 235 450Z" fill="#c6c8d1"/>
+  <path d="M585 332L691 322Q702 321 709 330L797 444Q803 452 792 452H526Z" fill="#89b8c2"/>
+  <path d="M239 484H794Q802 484 796 492L767 532Q762 540 755 545L685 590Q675 596 669 608L596 748Q588 763 574 770L476 820Q461 827 453 814L382 697Q377 689 369 683L306 635Q296 628 291 616L234 497Q229 484 239 484Z" fill="#84a0c6"/>
+</svg>

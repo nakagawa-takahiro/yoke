@@ -1,0 +1,21 @@
+# 要件と実装・検証の対応
+
+要件の意味は [機能要件](01-functional-requirements.md)、確認する振る舞いは [受け入れ条件](11-acceptance-and-testing.md)。下表は現在の実装と検査の入口を結びつける。初期のR0〜R3による分類を、現在の未実装状態とは扱わない。
+
+| 要件 | 主な実装 | 検証の入口 |
+| --- | --- | --- |
+| PRJ-01〜02 | [プロジェクト](../crates/yoke-core/src/app/projects.rs)・[リポジトリ](../crates/yoke-core/src/app/project_repos.rs) | Rust結合テスト、AC-03 |
+| TSK-01〜03 | [タスクの作成・変更・アーカイブ](../crates/yoke-core/src/app/projects.rs) | Rust結合テスト、AC-04。status変更の拒否とアーカイブを確認 |
+| SES-01〜07 | [CLI検出](../crates/yoke-core/src/adapters/probe.rs)・[起動](../crates/yoke-core/src/app/sessions.rs)・[PTY](../crates/yoke-core/src/adapters/pty.rs) | fixture CLIの結合テスト、AC-05〜12。IME等はmacOS実機で別に確認 |
+| OBS-01〜04 | [活動状態](../crates/yoke-core/src/domain/activity.rs)・[観測](../crates/yoke-core/src/app/observe.rs) | reducer・hook fixture、AC-15〜18。通知クリックは実機確認 |
+| GIT-01〜04 | [Gitアダプタ](../crates/yoke-core/src/adapters/git.rs)・[作業フォルダ](../crates/yoke-core/src/app/units.rs) | 一時Gitリポジトリの結合テスト、AC-13〜14 |
+| USG-01〜06・DSH-01〜03 | [usage判定](../crates/yoke-core/src/domain/usage.rs)・[表示用集計](../crates/yoke-core/src/app/usage.rs) | Rust・Webのテスト、イベントSchema、AC-19〜26 |
+| MEM-01〜04 | [知識の保存・配置](../crates/yoke-core/src/app/knowledge.rs)・[原子的保存](../crates/yoke-core/src/adapters/fsx.rs) | Rust結合テスト、AC-27〜31 |
+| SKL-01〜05 | [スキル管理](../crates/yoke-core/src/app/skills.rs)・[検証](../crates/yoke-core/src/domain/skill_check.rs) | Rust・Webのテスト、AC-32〜35・37 |
+| PRO-01〜02 | [エージェント](../crates/yoke-core/src/app/profiles.rs)・[設定解決](../crates/yoke-core/src/domain/profile.rs) | Rust・Webのテスト、AC-36 |
+| SYS-01・SYS-03 | [DB](../crates/yoke-core/src/persistence/db.rs)・[保守](../crates/yoke-core/src/app/maint.rs) | DB移行・保存・復旧テスト、AC-28〜29・40・42 |
+| SYS-02・SYS-04 | [IPC](../src-tauri/src/lib.rs)・[受信口](../crates/yoke-core/src/adapters/ingest.rs)・[制御口](../crates/yoke-core/src/adapters/control.rs) | 権限・入力検証のRustテスト、AC-38〜39。秘密値の保存は提供しない |
+| SYS-05〜06 | [明示デモ](../crates/yoke-core/src/app/demo.rs)・[終了](../src/app/quit.ts) | Web・Rustテスト、AC-02・10〜12・43 |
+| 文書と公開ソース | [文書検査](../tools/validate_package.py)・[Markdown検査](../tools/check-markdown.mjs)・[公開候補検査](../tools/check-public.mjs) | `check:docs`・`test:tooling`・`check:public`、AC-44 |
+
+GIT-05・MEM-05・SKL-06などの将来項目は、採用して実装したもの以外を現行機能として案内しない。検証結果は [実装状況](../IMPLEMENTATION_STATUS.md) と日付付きのADRに記録し、fixture・実CLI・macOS実機の別を明記する。

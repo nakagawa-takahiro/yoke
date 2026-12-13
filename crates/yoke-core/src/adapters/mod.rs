@@ -1,0 +1,21 @@
+//! 外部実装（PTY・Git・ファイル・CLI・受信口）。applicationのportを実装する。
+pub mod claude;
+pub mod claude_permission;
+pub mod cli_link;
+pub mod codex;
+pub mod control;
+pub mod editor;
+pub mod extapps;
+pub mod fsx;
+pub mod git;
+pub mod ingest;
+pub mod instance;
+pub mod instructions;
+pub mod issues;
+pub mod nvim_rpc;
+pub mod otlp;
+pub mod probe;
+pub mod procinfo;
+pub mod pty;
+pub mod suggest;
+pub mod transcript;

@@ -1,0 +1,9 @@
+{
+  "description": "架空の正規化イベント。実CLIから採取したpayloadではない。",
+  "eventCount": 10,
+  "localInputTokensAfterDedupAndEpochAggregation": 1750,
+  "accountBucketTokens": 10000,
+  "combinedLocalAndAccountIsForbidden": true,
+  "finalActivityState": "response_finished",
+  "taskAutoClosed": false
+}

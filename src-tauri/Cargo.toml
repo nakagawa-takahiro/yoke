@@ -1,0 +1,41 @@
+[package]
+name = "yoke-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "yoke: Claude Code / Codex をプロジェクト・タスク単位で起動・管理するmacOSアプリ"
+default-run = "yoke"
+
+[[bin]]
+name = "yoke"
+path = "src/main.rs"
+
+[lib]
+name = "yoke_app"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.5", features = [] }
+
+[dependencies]
+tauri = { version = "2.12", features = [] }
+tauri-plugin-dialog = "2.6"
+yoke-core = { path = "../crates/yoke-core" }
+yoke-i18n = { path = "../crates/yoke-i18n" }
+# macOSの優先言語（CFLocaleCopyPreferredLanguages）。表示言語の「システムに合わせる」に使う（DEC-100）
+sys-locale = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+parking_lot = "0.12"
+log = "0.4"
+env_logger = "0.11"
+url = "2"
+tauri-plugin-global-shortcut = "2.4.1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+mac-notification-sys = "0.6"
+# 起動できない理由の表示（tauri-plugin-dialog が使うものと同じ版。DEC-88）
+rfd = { version = "0.17", default-features = false }
+# タイトルバーの題名と閉じる・最小化・全画面のボタンを隠す（DEC-68。Tauriに実行時のAPIがないため。版はTauri/taoと同じ）
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWindow", "NSButton", "NSControl", "NSView", "NSResponder"] }

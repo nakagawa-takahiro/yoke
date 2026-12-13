@@ -1,0 +1,50 @@
+[
+  {
+    "name": "catppuccin",
+    "repository": "catppuccin/catppuccin",
+    "url": "https://github.com/catppuccin/catppuccin/blob/main/LICENSE",
+    "spdx": "MIT"
+  },
+  {
+    "name": "everforest",
+    "repository": "sainnhe/everforest",
+    "url": "https://github.com/sainnhe/everforest/blob/master/LICENSE",
+    "spdx": "MIT"
+  },
+  {
+    "name": "github",
+    "repository": "primer/github-vscode-theme",
+    "url": "https://github.com/primer/github-vscode-theme/blob/main/LICENSE",
+    "spdx": "MIT"
+  },
+  {
+    "name": "gruvbox",
+    "repository": "gruvbox-community/gruvbox",
+    "url": "https://github.com/gruvbox-community/gruvbox/blob/master/LICENSE.md",
+    "spdx": "MIT"
+  },
+  {
+    "name": "iceberg",
+    "repository": "cocopon/iceberg.vim",
+    "url": "https://github.com/cocopon/iceberg.vim/blob/master/LICENSE.txt",
+    "spdx": "MIT"
+  },
+  {
+    "name": "rosepine",
+    "repository": "rose-pine/rose-pine-theme",
+    "url": "https://github.com/rose-pine/rose-pine-theme/blob/main/LICENSE",
+    "spdx": "MIT"
+  },
+  {
+    "name": "solarized",
+    "repository": "altercation/solarized",
+    "url": "https://github.com/altercation/solarized/blob/master/LICENSE",
+    "spdx": "MIT"
+  },
+  {
+    "name": "tokyonight",
+    "repository": "folke/tokyonight.nvim",
+    "url": "https://github.com/folke/tokyonight.nvim/blob/main/LICENSE",
+    "spdx": "Apache-2.0"
+  }
+]

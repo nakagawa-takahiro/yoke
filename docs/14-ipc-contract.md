@@ -1,0 +1,250 @@
+# Tauri IPCとアプリサービス契約
+
+現在のアプリ内部API。Tauriから呼ぶコマンドと、yoke-cliが使う制御ソケットのメソッドを別の節に記載する。ネイティブCLIのJSON-RPCとは別の契約。Tauriの全公開口・型・正確な引数は [コードから生成する一覧](generated/tauri-commands.md) を正本とする。
+
+## 共通形式
+
+```ts
+type CommandResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: {
+      code: 'VALIDATION' | 'NOT_FOUND' | 'CONFLICT' | 'UNSUPPORTED'
+          | 'AUTH_REQUIRED' | 'PROCESS_FAILED' | 'IO' | 'INTERNAL' | 'DENIED';
+      message: string; retryable: boolean; detailId?: string;
+    }};
+```
+
+生のenv、token、フルnative設定、stack traceをmessageへ含めない。作成/起動/配置はrequestIdで冪等化。書込はexpectedRevision/expectedHashのどちらか適切なものを要求する。
+
+## コマンド
+
+| command | 実際の引数キー（?は省略可） | 本文の意味・出力/条件 |
+| --- | --- | --- |
+| project_pick_folder | title? | ネイティブのダイアログでフォルダを選ぶ。返すのは選択ID（pickId）・候補のリポジトリ名・同じ基準フォルダのプロジェクト（パスはrendererから受け取らない） |
+| project_create | name, picks, basePickId? | Project（名前＋リポジトリのリスト＋基準フォルダ）。選んだフォルダで見つかった名前だけを受け付ける。同じ実体は1回だけ |
+| project_sources | — | 正本の置き場（設定 `sourceRoots`）ごとの `{root, pickId, repos[], isRepo, baseCandidate, hasClaude}`。読めない置き場は `{root, problem}`（DEC-125） |
+| project_plan | name, picks, basePickId?, request | 新しいプロジェクトの作業フォルダの計画。プロジェクトは unit_create で作業フォルダと同じトランザクションで作り、既定の作業フォルダにする |
+| project_set_home | id, unitId? | 既定の作業フォルダ（このプロジェクトの片付けていないものだけ。null で外す） |
+| project_add_repos / project_add_detected / project_remove_repo / project_set_base | id, pickId, repos / id, repos / id, repo / id, pickId? | リポジトリの追加・外す（ファイルは変更しない）、基準フォルダの変更・外す。リポジトリが1つになれば単一リポジトリの機能（git_root）を使う |
+| project_list | includeUnregistered? | Project[] |
+| task_create / task_update | projectId, title, objective? / id, expectedRevision, patch | Task（`archivedAt`・`launch`）。ステータスは廃止し、patch の status・pendingReason は VALIDATION（DEC-58）。`launch` は起動の設定 `{profileId?, model?, permissionMode?}`（空・null の項目は既定、patch の `launch: null` で既定に戻す。permissionMode は default・acceptEdits・plan・auto。DEC-138） |
+| task_set_favorite | id, on | Task。お気に入りの付け外し（DEC-139）。版（revision）は上げない。Task に `favoriteAt`、`session_list` の行に `taskFavoriteAt`、filter `favoriteOnly` でお気に入りのタスクのセッションだけ |
+| task_list | filter? | filter：projectId・archived（省略=アーカイブしていないもの／true=アーカイブ済み／"all"）・awaiting（true=確認待ち）・adapter（その CLI で起動したことのあるタスクだけ。DEC-194）。Task[]（アーカイブしていないものが先、更新の新しい順）。確認待ち＝セッションがあり、稼働中で作業しているrunがない |
+| agent_probe | id | capabilities/version、秘密値なし |
+| session_plan_launch | request | 公開LaunchPreview、リスクと能力差。repoはプロジェクトのリポジトリ1つの本線のクローン。initialPrompt=trueなら依頼文を起動時の引数で送るかを判定し、`initialPrompt{requested, send, chars, reason}` を返す（本文は返さない。DEC-41）。役割の指示（DEC-61）は `instructionsChars`（文字数）だけを返し、本文は返さない。`context`（DEC-144）：CLI が自分で読む指示ファイルと yoke が足す文の見積もり（`cliContext`・`sources[{kind, label, path, chars, tokens, load: start/conditional/skipped, note, scope}]`・`startTokens`・`conditionalTokens`・`skippedTokens`・`missingImports[{from, target}]`・`measured{runId, tokens, at, taskTitle}`（同じプロジェクト・CLI・文脈の設定で前回測れた起動時の量）・`notes`）。中身は返さない。`autocompact{tokens, source: agent/setting, applied}`（DEC-146。0 は CLI の既定で渡さない）。`integration.recallAfterCompact`（DEC-147：圧縮の後に最初の依頼を戻すフックを足す）。`firstMessage?`（DEC-148：依頼文の代わりに送る最初のメッセージ。20,000文字まで。計画には本文を残さない）。`knowledge[]` に `layer`（common / project / task / agent）・`delivery`・`skill`（必要なときだけのスキル名）。常に渡す知識をエージェントの知識より先に重ねる（DEC-149） |
+| session_launch | requestId, planId | Session + Run。変更されたplanは再解決 |
+| run_activity | runId | 活動履歴（DEC-42）：`conversation{available, located, reason}`、`timeline{before, turns[{index, startedAt, prompt, outcome, durationSec, toolCount, failedCount, editedFiles, additions, deletions, reply, steps}], turnsOmitted}`。依頼文・ツールの要約・応答の1行目は会話ログから読み、DBへ保存しない |
+| session_list / session_get | filter? / sessionId | 状態snapshotの配列（session_getは1件）。cursorは変更通知に含む。各行に `taskArchivedAt`・`sessionTitle`（エージェントの名前。なければnull）・`agentId`/`agentName`/`agentIcon`（起動時snapshotのエージェント。名前・アイコンは現在の定義。エージェントなしはnull）。profileIdはそのエージェントで起動したrunだけ（経歴。DEC-62）。`branch` は稼働中か runId/runIds 指定のときは今のブランチ（テーマは各リポジトリの要約）、それ以外は作成時に記録した値。今と記録が違えば `branchRecorded` に記録を入れる（DEC-135）。文脈の実測（DEC-144）：`context.usedTokens`（今の会話の量）、`ctxFirstTokens`・`ctxPeakTokens`・`ctxCompactions`・`ctxEstimate{startTokens, conditionalTokens, files, cliContext}`。画面が使える機能（DEC-193）：`features{resume, fileAttachments, subagentMentions, sendPrompt}`（起動時の能力と会話の ID から Rust が決める。画面は adapter ではなくこの値で分ける） |
+| session_handoff_draft | runId | 新しいセッションで続けるための引き継ぎメモ（DEC-148。書き込まない）：`{runId, taskId, adapter, profileId（今も使えるエージェント）, sessionName, workspace（前のセッションと同じ）, changedFiles, text, live}` |
+| session_fork_draft | runId, itemId | 選んだ表示項目までの会話テキスト（DEC-185。書き込まない）：`{runId,itemId,taskId,adapter,profileId,sessionName,workspace,cwd,text,omittedMessages,truncatedMessages,imagesOmitted,olderSkipped,located}`。対象はユーザーの発言・返答。後続の発言・思考・ツール・画像は本文に含めない |
+| context_check | request | 指示ファイルの診断（DEC-150。読むだけ）：プロジェクトの既定の作業フォルダ（なければ起動の場所）で、CLI が自分で読むファイル `files[]`（DEC-144 の行＋`tracked`）、`startTokens`・`conditionalTokens`、`findings[{id, kind: large/bigSection/duplicate/duplicateAcross/missingImport, path, label, line, message, detail, tokens, fix: removeDuplicate/removeImport/moveSection?, other}]` |
+| context_fix_plan / context_fix_apply | request / planId | 直し方の計画（差分 `diff`・`warnings`・移す知識 `knowledge{title, scopeKind}`。ファイルは変えない）／適用（原本の hash が計画のときと同じときだけ原子的に保存。元の中身を `<データ>/instruction-history/` に残す。moveSection は「常に渡す・必要なときだけ」の知識を作る。結果 `{path, backup, knowledgeId}`）。画面からはパスを受け取らない |
+| run_context / context_recent | runId / request? | 振り返り（DEC-151。読むだけ。context_recent の request は `{days?(30), limit?(10), projectId?, adapter?}`、DEC-194）：`{firstTokens, peakTokens, compactions, estimate, current, resumed, loads[{path, memoryType, loadReason, chars}], heavyOutputs[{tool, summary, chars, tokens}]（Claude Code の会話ログ、上位10）, toolTotals[]}` ／ 最大の多い順の `runs[]`（測れたもの、アシスタントを除く） |
+| context_analysis | runId | コンテキストの分析（DEC-172。読むだけ。会話ログの全文を読む。64MB まで、.zst は展開）：`{available, reason?, adapter, resumed, runFirstTokens, estimateTokens, cliTokens（最初の応答−見積もり。再開でないとき）, runStartStep（再開でこの起動の最初の応答）, steps[{ts, tokens, delta, cacheRead, cacheWrite, uncached, output, model, request, afterCompact, adds[{kind: toolResult/toolInput/user/assistant/cli, tool?, label, tokens}]（上位3、概算）, added}]（新しい1000）, stepsOmitted, requests[{ts, text, startTokens, endTokens, delta, steps, tools, output, durationMs, compacted, top[]}]（新しい300）, requestsOmitted, compactions[{ts, preTokens, postTokens, request}], breakdown[{kind: start/…/other, tokens}]（最後の圧縮の後。合計は current）, current, firstTokens, cache{read, write, uncached, output, steps}, repeats[{tool, label, count, tokens}], subagents[{label, agentType, used, returned}], images}`。tokens・delta は実測、adds・breakdown の種類は文字数からの概算。DB へ保存しない |
+| run_guidance | runId | セッションが従っているもの（DEC-176。読むだけ）：`{adapter, focus{file, exists, text}|null（作業フォルダで起動したときだけ。TASK.md の Current focus を毎回読む）, plan{file, exists, now[], next[], done[]}|null（DEC-180。作業フォルダで起動したときだけ。`config/plans/<タスクID>.md` の Now・Next・Done を毎回読む。項目はリストの印とチェックボックスを外した本文）, agent{id, name, icon}|null, knowledge[{id, title|null（消えた項目）, layer, delivery}]（起動時の記録）, skills[]|null（このセッションだけのプラグインで読み込んだスキル名。Claude Code だけ）, instructions[{path, memoryType}]|null（CLI が読んだと知らせた指示ファイル。Claude Code だけ）}`。null は「取れない」で、0件と分ける |
+| agent_usage | id | エージェントのスキルと必要なときだけの知識が、直近20回の起動（Claude Code）で呼ばれた回数（DEC-152）：`{runs, skills[{id, name, launches, invocations, lastAt, unused}], knowledge[{id, title, skill, launches, invocations, lastAt, unused}]}`。launches は起動時にそれを持っていた起動の数。3回以上で0回なら unused |
+| session_rename | sessionId, name | エージェント（セッション）の表示名を設定（DEC-59）。前後の空白を除き、制御文字は空白、40文字超は VALIDATION、空なら名前を外す。CLIには送らない |
+| session_mode_get | runId | チャットの権限モード（DEC-118。Claude Codeのみ）：`{supported, modelSwitch, mode, source(live/transcript/hook/launch/unknown), switchable, blocked(unknown/launchedLoose/outOfCycle/noSignal), modes}`。`live` はCLIが知らせたモード（OpenTelemetry のイベント `permission_mode_changed`・計画の承認の hook。会話ログにモードの行が増えるまで。DEC-122）。`modelSwitch` は `/model <別名>`（Claude Code の別名）でモデルを切り替えられるか（Claude Code だけ true。画面はこの値でモデルの選択を出す。DEC-175）。`noSignal` はモードの変化を受け取れないセッション（着地を確かめられないので切り替えない）。現在値は会話ログの最後の `permission-mode` 行・依頼の行の `permissionMode`（計画の承認のあとは、次の行まで ExitPlanMode の PostToolUse hook の値。DEC-121）、なければ hook の `permission_mode`、起動引数（表示だけ）。メモリのみ。画面は3秒ごとと、entity `sessionMode`（id=runId）の通知で再取得する |
+| session_mode_set | runId, mode | Shift+Tab を1回ずつ送り、会話ログで着地を確かめながら目的のモードまで進める（最大5回）。承認待ち・入力待ち、bypass付きの起動、現在が bypassPermissions／dontAsk、現在のモードを確認できないとき、着かなかったときは CONFLICT。`{mode}`。モデルは `session_send_prompt` で `/model <別名>` を送る（専用コマンドなし） |
+| prompt_suggestion_get | runId | チャットの入力欄の「次の指示の候補」（DEC-117）：`{text, turnKey}`、なければ `{text: null}`。応答終了のhookで生成し（設定 `promptSuggestEnabled` がオンのときだけ）、変わると entity `suggestions`（id=runId）を通知する。メモリのみ。Tab で入力欄に入れる処理は画面側 |
+| conversation_read | runId, knownRev? | 会話表示（DEC-38）：`{available, rev, located, file, olderSkipped, omitted, items, ctxPoints, ctxWindow}`。`knownRev` が今の版なら `unchanged: true` で項目を省く。項目の `tool` に `outTokens`（結果の概算トークン。DEC-167）・`agent`・`background`（DEC-166）、項目に `ctx`（その応答を作ったときのコンテキストの量）・`cmd`／`skill`（スラッシュの行）・`compact`（圧縮の境目）。`ctxPoints` は応答ごとの量 `[{ts, tokens, compact}]` を160点に間引いたもの、`ctxWindow` は Codex の窓の大きさ（DEC-167） |
+| session_now | — | いまの動き（DEC-120）：稼働中のrunごとに `{runId: {rev, step}}`。`step` は `{kind: "tool", name, title, since, others}`（結果のないツール呼出。承認待ちを含む）／`{kind: "thinking", since}`（hooksで作業中、かつ実行中のツールなし）／null。`rev` は会話ログの版で、チャットは進んだら読み直す。会話ログに対応しないCLIは含めない。`agents`・`background` は動いているサブエージェント・裏の作業（`conversation_agents` と同じ形。DEC-166）。表示のたびに会話ログから作り、DBへ保存しない |
+| conversation_agents | runId | サブエージェントの呼出と裏の作業（DEC-166）：`{available, agents: [{toolUseId, itemId, parentAgentId, depth, agentId, description, agentType, model, background, state, startedAt, endedAt, lastAt, toolUses, ctxTokens, totalTokens, durationMs, summary, hasLog, step}], background: [{toolUseId, itemId, name, title, state, startedAt, endedAt, summary}]}`。`state` は running／done／failed／stopped／unknown（会話ログの結果と `<task-notification>` から。メインの終了後に知らせのない裏の作業は unknown）。入れ子は親の直後 |
+| conversation_agent_read | runId, agentId, knownRev? | サブエージェント1つの会話（DEC-166）。`conversation_read` と同じ項目の形。会話ログがなければ `{available: false, reason}` |
+| approval_pending・approval_answer | runId（・id・answer） | チャットからの承認（DEC-101）。answer は `{decision:"allow"}`・`{decision:"deny", reason?}`・`{decision:"answer", answers}`・`{decision:"plan", mode:"acceptEdits"|"default"}`（計画の承認。DEC-121）。答えの種類は承認の種類（preview の `answerable`：tool・question・plan・terminal）と合うものだけ受ける。画面からだけで、制御ソケットにはない |
+| session_slash_commands | runId | チャットの入力欄の / の候補（DEC-64）：`commands[{name, description, argumentHint, aliases, kind: ui/output/prompt, argsSkipUi, source: builtin/project/user/plugin, sourceLabel}]`・`verifiedVersion`・`cliVersion`・`versionMatches`・`notes`。コマンド・スキルの本文は返さない |
+| session_subagents | runId | チャットの入力欄の `@` の候補（DEC-137）：`agents[{name, description, source: project/user/plugin/builtin, sourceLabel}]`・`notes`。Claude Code のみ（Codex は空）。プロジェクトは作業フォルダから Git のルートまでの `.claude/agents`（近いものが先）→ `<CLAUDE_CONFIG_DIR>/agents` → 有効なプラグインの `agents`（`plugin:サブフォルダ:name`）→ 組み込み（2.1.335 で確認）。`name`・`description` のない定義と、`@agent-` で送れない名前は出さない。本文は返さない |
+| session_send_prompt | runId, text, attachments? | 入力欄から送る：添付の画像のパスを1枚ずつ貼り付け→本文の貼り付け（制御文字を除く）→Enter。`{sent, images, openTerminal, command}`：端末に画面を開く組み込みのコマンドなら openTerminal=true（DEC-64）。添付はIDだけを受け取り、Rustが保存先へ解決する（DEC-65） |
+| session_attach_data | runId, data, name? | 貼り付け・ドロップしたものを保存（DEC-65・DEC-140）。画像（PNG・JPEG・GIF・WebP を先頭のバイトで判定）、Claude Code ならファイル（csv・tsv・txt・md・json・yaml・yml・xml・log・pdf。拡張子と中身で判定：テキストは UTF-8、PDF は `%PDF-`）。20MBまで、稼働中のrunだけ。`{id, name, mediaType, bytes, kind: image/file}`。パスは受け取らない |
+| session_pick_attachments | runId | ネイティブのダイアログで選んで保存（DEC-65・DEC-140。Claude Code は画像とファイル、Codex は画像だけで絞り込む）。`{cancelled, attachments[{id, name, mediaType, bytes, kind, preview?}], errors[{name, message}]}`。previewは画像で4MB以下のdata URL |
+| session_attachment_remove | runId, id | 送る前に外した添付を消す |
+| conversation_image | runId, itemId, index | 会話の項目の画像の本体 `{mediaType, data}`（DEC-65）。メモリに残っている表示できる形式のものだけ。項目の `images[{index, mediaType, stored}]` は参照だけ |
+| ui_apply_appearance | — | 保存した配色・デザイン・背景透過をウィンドウへ当てる（DEC-48・DEC-66）：外観（タイトルバー）、配色テーマの背景色、透過中はウィンドウの背景を透明にしてmacOSの半透明の素材（ぼかし）を付け外しする。値は画面から受け取らず設定から読む（旧 `ui_set_theme` を置き換え） |
+| hotkey_status / app_hide | — / — | 呼ぶキー（DEC-108）の登録の状態 `{registered, error}` / アプリごと隠す。キーの変更は `settings_update` の `globalHotkey`（登録できたときだけ保存）。押すとイベント `hotkey:pressed`（`{front}`） |
+| session_input | runId, data?, binary? | 最大64KiB/chunk、対象所有権とrunningを検証 |
+| session_resize | runId, rows, cols | 上限/下限検証 |
+| session_stop | runId, mode | process state。forceは別mode |
+| interrupted_list / interrupted_resume / interrupted_dismiss | — / runIds / — | 途切れたセッション（DEC-107）：`[{runId, sessionId, label, projectName, by: quit/lost, resumable, reason}]` / `{resumed[{oldRunId, runId, sessionId, label}], skipped[{runId, label, reason}]}` / `{dismissed}`。依頼は送らない。確認が要るものは skipped |
+| git_changes / git_diff | workspaceId / workspaceId, path, kind, repo? | raw path任せにしない差分。テーマ・リポジトリ置き場では `multi: true` とリポジトリごとの一覧を返し、git_diffはrepoで対象を指定する。git_diffはハンク単位の操作に使う `hunks`（id・newStart）と、ハンクで扱えない理由 `hunkNote` も返す（DEC-50） |
+| worktree_plan / worktree_create | projectId, name, branch, base? / planId | 作成先/branchを検証 |
+| worktree_remove | worktreeId | dirtyと稼働参照を確認 |
+| project_repos / project_repo_branches | projectId / projectId, repo | リポジトリ置き場の配下の本線のクローン（現在のブランチ）/ ブランチ候補・既定の分岐元・別の場所で開かれているブランチ。見つかったリポジトリ以外は受け付けない |
+| unit_plan / unit_create | projectId, request / planId | テーマの作成計画（各リポジトリのexisting/remote/new/detachedと問題）。問題があればplanIdを返さない。allowShare=trueで、選んだリポジトリのすべてで同じブランチを開いているこのプロジェクトの作業フォルダがあれば、planIdなしで `sharedUnit`（id・slug・displayPath・branchSummary・liveRuns）を返す（DEC-49）。autoSlug=trueなら作業フォルダ名の重複に連番を付け `slugChanged` を返す。createは計画後の変化（同名ブランチ・使用中）を再確認し、失敗時は作ったものを戻す |
+| unit_list / unit_get / unit_import | projectId / id / projectId, slug | テーマ（リポジトリ・ブランチ・今やる1件・稼働数）と、作成先にある未登録のテーマ。importはtheme.jsonのクローンがこのプロジェクトのリポジトリで、フォルダがそのworktreeの場合だけ登録 |
+| unit_move_targets / unit_move | id / id, projectId | 作業フォルダの正本のクローンをすべて含むほかのプロジェクト / 登録先だけを移す（ファイルは変えない。稼働中は拒否。元の既定を外し、先に既定がなければ既定にする） |
+| unit_check_remove / unit_remove | id / id | 稼働中のセッション・シェル、未コミット、未pushがあれば片付けない。worktreeを--forceなしで外し、残りを `.archive` へ移す。ブランチは残す |
+| dashboard_query / usage_query | request / request | 出典/coverage付き集計 |
+| knowledge_list / knowledge_get | filter? / id | metadata+本文+hash |
+| knowledge_save | request | revision。CONFLICTで保存しない。request に `title`・`body`・`kind`・`scopeKind` 等と `autoApply`（常に渡す）・`delivery`（always / on_demand）・`useWhen`（必要なときだけの説明、200文字まで）。更新でキーがなければ今の値（DEC-149） |
+| knowledge_archive | id, expectedRevision, archived | 原本削除ではない |
+| tool_list / tool_get / tool_read | filter? / id / id | ツール（DEC-113）。ファイルの有無・OpenAPIの要約（`api`・`apiError`）・持たせているエージェント / 中身（512KBまで、表示用） |
+| tool_register_dialog / tool_relink_dialog | — / id, expectedRevision | ネイティブのファイル選択で登録・場所の変更。登録済みなら `created:false`。画面からパスは受け取らない |
+| tool_save / tool_archive | id, patch, expectedRevision / id, expectedRevision, archived | 版が違えばCONFLICT。ファイルは変えない |
+| deployment_plan | request | 既存差分、反映タイミング、compatibility |
+| deployment_apply | planId | Deployment、対象の原子的更新 |
+| skill_validate | id | 診断のみ。スクリプト実行なし |
+| skill_list / skill_archive | filter? / id, archived | アーカイブは一覧とエージェントから外すだけ（ファイルは消さない。DEC-164）。CLIへ配置中ならCONFLICT。戻せるのは人がアーカイブしたものだけ（原本なし・フォルダの登録解除によるものは読み直しで決まる） |
+| profile_save | id?, name, config, expectedRevision? | 解決snapshot、未対応項目 |
+| profile_list / profile_get | includeArchived? / id | 画面の「エージェント」。configに instructions・icon・summary（DEC-61/62）。一覧の各行に `runCount`・`lastStartedAt`、`profile_get` に `stats{runs, sessions, tasks, live, firstStartedAt, lastStartedAt}`（経歴の集計。トークンは合算しない）。どちらも `archivedAt` を返す |
+| profile_archive / profile_restore | id / id | アーカイブと戻す操作（DEC-97）。戻す対象がなければNOT_FOUND。restore は `profile_get` に `sameName`（同じ名前のほかのエージェントの数）を添える |
+| backup_create / backup_restore | label? / backupId | 整合世代。復元は稼働状態を確認 |
+| integration_diagnose | runId | 受信状況と不足条件 |
+| external_apps | — | 許可リストのアプリ（id・種類・導入状況）と既定アプリ |
+| open_in_app | target, app?, kind?, path? | 許可リストのアプリを `/usr/bin/open` で起動。実パスはDBから解決し、作業フォルダ内に限定。テーマをエディタで開くときは `<名前>.code-workspace` を開く。app `default`（既定のアプリ）はHTMLファイルだけ（DEC-87） |
+| shell_open | target（`run:`/`project:`/`worktree:`/`unit:` のID。`main:<作業場所>[\|<リポジトリ>]` はその作業場所の本線のクローン。DEC-174）, rows?, cols? | 作業フォルダでログインシェルをPTY起動（実行ファイル・引数・コマンドは受け取らない）。入出力は session_input / session_attach 等を同じIDで使う |
+| editor_open | target, rows?, cols?, path?, line? | ユーザーのエディタ（設定 `paneEditor`。nvim/vim/絶対パス）をログインシェルの環境で作業フォルダにPTY起動（DEC-51）。シェルと同じIDの体系で、shell_list・shell_close・session_input 等を使う。shell_list の行に `tool: "editor"`・`editor`（nvim/vim）・`unsaved`（nvimの未保存ファイル数。不明ならnull）。未保存があるか不明なら `busy` |
+| editor_open_file | target, path, line? | そのファイルを含む作業フォルダで開いているnvimへ送って開く（`opened: true, shellId`）。なければ `opened: false`（rendererが editor_open で新しいペインを開く）。作業フォルダ外・フォルダ・存在しないファイルは拒否 |
+| file_ref_resolve | target, reference | 作業フォルダ内に実在するファイルの候補 `candidates: [{path, display}]`（最大20件）。path は open_in_app・editor_open_file と同じ基準の相対パス。そのままのパス→各リポジトリ直下→`git ls-files`（追跡中＋無視されていない未追跡）の末尾一致の順に探す。`..`・存在しないものは返さない（DEC-57）。作業フォルダの外は、絶対パス・`~/` で書かれ、ホームフォルダか一時フォルダの開いてよい場所（隠しフォルダ・ライブラリ・鍵の名前・yokeのデータを除く）のファイルだけを、実体の絶対パスで `outside: true` を付けて返す（DEC-123） |
+| file_ref_exists | target, references | 各参照が file_ref_resolve で候補を持つか（`[bool]`、同じ順）。`git ls-files` は1回の呼び出しの中で使い回す。チャットは見つかる参照だけをリンクにする（DEC-76） |
+| file_view | target, path, knownRev? | Markdown・CSV・PDF・画像・HTML（DEC-87）と、そのほかの文字のファイル（`kind: text`。DEC-91。バイナリと `.git` の中は断る）の中身（`kind`・`mime`・`size`・`modifiedAt`・`rev`・`base64`）。knownRev が今と同じなら `unchanged: true` だけ。作業フォルダの外・対象外の種類・中身の不一致・上限を超えるものは拒否（DEC-82） |
+| file_view_list | target | 表示できるファイル `files: [{target, place, path, kind}]`（新しい順、5,000件まで。超えたら `truncated`）。Gitは追跡中＋無視されていない未追跡。作業フォルダの外にあるそのプロジェクトのリポジトリは、target が `repo:<プロジェクトID>/<名前>`、place がリポジトリ名（DEC-83） |
+| project_places | id | 設定されている場所 `roots: [{target, base, repo, exists, displayPath, start, files, missing}]`。files はその直下にある CLI の指示・設定（adapter・label・path・name・dir・inside）、missing は無い主な指示ファイル（DEC-83） |
+| file_tree | target, dir? | フォルダの直下 `entries: [{name, path, dir, link, inside, ignored}]`（2,000件まで）。名前だけで中身は返さない。`.git`・作業フォルダの外は拒否（DEC-83） |
+| editor_status | — | 設定のエディタの解決結果（available・path・flavor、または reason） |
+| git_repo_state | workspaceId, repo? | ブランチ・upstream・ahead/behind・origin有無・進行中の操作（merge/rebase/cherry-pick/revert）・最後の取得・ステージ済み/競合の数・stash一覧・同じリポジトリで動いているエージェントのタスク名（DEC-50） |
+| git_log / git_branches | workspaceId, repo?, limit? / workspaceId, repo? | 履歴（未pushの印つき）／ブランチ（手元・origin・現在・別の場所で開いているもの・既定の分岐元） |
+| main_test_status | workspaceId, repo? | 本線で試す（DEC-124）。`{isMain, main{display, branch, head, dirty, agents}, source{display, branch}?, active{sourceDisplay, sourceTarget, sourceRepo, sourceBranch, fromThis, returnBranch, returnCommit, snapshot, startedAt, updatedAt}?, canStart, startBlockers, canEnd, endBlockers, moved}`。作業コピーからも本線のクローンからも同じ記録を返す |
+| main_test_start | workspaceId, repo? | 作業コピー（worktree）の今の状態（未コミット・未追跡を含む）をHEADを親にしたコミットにして（一時的なindex。作業コピーは変えない）、本線のクローンを `checkout --detach` する。本線に未コミット・未追跡・途中の操作があれば CONFLICT。持ち込み中なら置き換える（戻す先は最初の記録）。返り値は status に `uncommittedIncluded`・`refreshed` |
+| main_test_end | workspaceId, repo?, forget? | 本線を記録したブランチ（detachedだったならコミット）へ checkout して記録を消す。持ち込んだ後に本線で変更されたものがあれば CONFLICT。本線が別の所へ移っていれば CONFLICT（forget で本線に触れず記録だけ消す）。`{restored, main, branch}` |
+| main_test_list | — | 持ち込み中の一覧（本線・作業コピー・ブランチ・戻すブランチ・更新日時） |
+| main_test_repos | workspaceId | 作業場所のリポジトリごとの main_test_status に `repo`（1つなら null）・`shellTarget`（`main:<workspaceId>[\|<repo>]`）を足した配列。本線が見つからないリポジトリ・Git でない場所は含めない（DEC-174。チャットのペインの帯・シェルのメニュー） |
+| git_op | workspaceId, repo?, op, args? | op：stage・unstage・discard（paths）、stage_all・unstage_all、stage_hunk・unstage_hunk・discard_hunk（path, hunkId）、commit（message, amend）、fetch、pull（mode: ff/rebase）、push（force）、switch（branch）、create_branch（name, start?, switch）、stash_push（message?, untracked）、stash_pop・stash_apply・stash_drop（index）、merge・rebase（ref）、abort・continue。成功で `{ok, output, branch, trashed?}`。gitの失敗は PROCESS_FAILED（標準エラーの文言） |
+| issue_sources | projectId | 課題の取得元：GitHub（gh の有無・プロジェクトのGitHubリポジトリ）、Backlog（スペース・APIキーの有無・設定したプロジェクトキー）。値・APIキーは返さない（DEC-52） |
+| issue_list | projectId, request | 課題・PRの一覧（最大50件）と、課題ごとの関連するタスク・作業フォルダ。プロジェクトにないリポジトリ・設定していないBacklogのプロジェクトは拒否 |
+| issue_get | projectId, key | 課題の本文・コメントと関連。取得だけで更新しない |
+| issue_set_backlog_projects | projectId, keys | そのプロジェクトで読むBacklogのプロジェクトキー（設定 `issueBacklogProjects`） |
+| shell_find | target, ids | ids の順に、target と同じフォルダで動いているシェル（エディタは除く）を探してIDを返す。なければ null（DEC-174。⌥⌘T で開いているシェルへ移る） |
+| shell_list / shell_close / shell_terminate_leftovers | ids? / id, force? / id | 状態（稼働・前面プロセス・終了）。前面で別のプロセスが動いていればforceなしはCONFLICT。閉じるとSIGHUP→SIGTERM→SIGKILL |
+| ai_work_sources | — | 課題の取得元：ghの有無・Backlogのスペースと出典・APIキーの有無と出典（値は返さない。DEC-44/79） |
+| ai_work_load_shell_env | — | 押したときだけログインシェル（対話）の設定から `BACKLOG_API_KEY`・`BACKLOG_SPACE` を読み、アプリの実行中だけメモリに置く。返すのは見つかったかどうかだけ |
+| unit_attach_issues | projectId, unitId, issues | 課題を読み、写しを作業フォルダの `config/docs/issue-*.md` に書き（同じ写しは増やさない）、毎回渡るルールの「仕様」に載せる。読めない課題は warnings に入れて止めない（DEC-79） |
+| proposal_apply_memory | id, expectedRevision, title, body, agentIds | メモリの変更案を、人が直した内容で保存し、選んだエージェントの知識に足す。紐づけの失敗は result.warnings（DEC-80） |
+| automation_list / automation_get | — / id | 自動化（DEC-45）：`trigger`・`action`・`options`・`enabled`・`nextFireAt`・`last`（直近の実行）・`names`（タスク・プロジェクトの表示名） |
+| automation_create / automation_update | request / id, expectedRevision, request | 検証して保存する（不正な組み合わせ・存在しないタスク/プロジェクトはVALIDATION、古いrevisionはCONFLICT）。スケジュールは次の予定を計算する |
+| automation_set_enabled / automation_delete | id, enabled / id | 有効・無効（次の予定を再計算）／削除（非表示にし、実行の記録は残す） |
+| automation_run_now | id | 条件に関係なく1回実行した記録。対象をイベントから決める自動化はVALIDATION |
+| automation_firings | filter | 実行の記録（新しい順）：`outcome`（running/done/skipped/failed/missed）・`detail`（きっかけ）・`message`・`runId`。実行のたびに domain通知 `automation_fired`（id=記録のID） |
+
+`session_plan_launch` の `promptAutomationId`：自動化の依頼（DB）を最初のメッセージにする。本文はrendererから受け取らず、起動時に読み直してhashが違えばCONFLICT。
+
+引き継ぎ先のCLIを変える場合（DEC-183）は、`session_handoff_draft` のタスク・作業場所・名前・メモを保ち、`session_plan_launch` に選んだ `adapter` と `profileId: null` を渡す。同じCLIなら元の `profileId`（なければnull）を明示する。CodexにはタスクのClaude用モデル・権限モードを適用しない。`initialPrompt.send` がfalseなら起動せず、新しいセッションの起動成功後にだけ元の停止を要求する。
+
+会話の途中から分岐する場合（DEC-185）は `session_fork_draft` の本文を確認・編集し、`firstMessage` と `forkSource: {runId,itemId}` を `session_plan_launch` に渡す。同じタスク・作業フォルダを検証し、resumeとの併用・本文なしを拒否する。起動成功時は新しいsessionにschema v20の `session_forks` を関連付ける。`session_list` は `forkedFromRunId`・`forkedFromItemId` を返す（元が削除されればrunIdはnull）。プロセスの親子関係は変更しない。元の会話の停止やログへの書き込みはしない。
+
+planは期限・hash・revを持つ。plan→apply間に対象が変わっていたらCONFLICT。plan IDを渡せば無条件に任意ファイルへ書ける設計にしない。
+
+## CLI（制御ソケット、DEC-63）
+
+`yoke-cli`（`crates/yoke-cli`）は起動中のyokeに制御ソケットで要求を送るだけで、DBを直接開かない。方針は `docs/15-cli-control-plan.md`。
+
+- **ソケット**：`<データフォルダ>/<mode>/control.sock`（0600。接続は同じuidだけ受け付ける）。`yoke-cli` は `YOKE_CONTROL_SOCKET` → `YOKE_DATA_DIR` → `~/Library/Application Support/app.yoke.desktop` の順に探し、`mode.json` のモードを使う。
+- **形式**：1行1件のJSON。要求 `{"id","method","params","token"?}`、応答 `{"id","result"}` または `{"id","error":AppError}`。1行8MiBまで、同時接続16、無通信600秒で切断。
+- **呼び出し元**：yokeが起動したrunには `YOKE_CONTROL_TOKEN`・`YOKE_CONTROL_SOCKET` を渡す（run終了・起動失敗で失効）。トークンなし＝人、有効なトークン＝そのrun、無効なトークン＝DENIED。識別は自己申告で、保護の根拠はソケットの権限。
+- **許可レベル**：act は「CLIのプロセスを起動・入力・停止する」か「yokeの外（CLIのスキルのフォルダ・CLIの設定・登録した原本）へ書き込む」もの（DEC-69）と、後のセッションの権限・指示を変えるもの（エージェントの `import`・`archive`・`restore`、ルールの `import`。DEC-84。ツールの登録・変更。DEC-113）、yokeが扱うフォルダを増やすもの（プロジェクト・リポジトリの追加。DEC-89/90）、シェル・エディタ・外部アプリを開くもの（DEC-90）。read はそのまま実行。write・act は監査記録（表 `control_audit`：呼び出し元・メソッド・対象・結果 ok/error/denied。依頼文・本文は残さない）。**runからの act** は画面の確認（`control_confirm_list` / `control_confirm_answer`、domain通知 `control_confirm`、OS通知は `notifyApproval` に従う）を待ち、300秒で拒否。設定 `controlActAllowedAgents`（エージェントIDの配列）に入ったエージェントのrunは確認しない。開く操作（`shell_open`・`editor_open`・`app_open`）だけは別の設定 `controlOpenAllowedAgents` を使い、互いに影響しない（確認の `rememberScope` が open か act。DEC-90）。ただし `agent_import`・`agent_archive`・`agent_restore`・`knowledge_import`・`tool_register`・`tool_update`・`tool_archive`・`tool_restore`・`project_add`・`project_add_repos` と、権限を緩める引数のあるエージェントの `session_launch` は毎回確認する（`rememberable: false`。記憶もしない）。確認には `diff`（行差分）・`warnings`（権限に関わる引数）・`details`（内訳の見出しと値）を添え、確認中に対象が変わったらCONFLICT、差分が3000行を超えたらVALIDATION（DEC-84）。runからの act は1分20回まで。
+- **上限**（runからでも人からでも）：稼働中のCLIセッション8件（シェル除く）、runから起動できる段数2。起動したrunの `parent_run_id` を記録し、`session_list` に `parentRunId`・`parentLabel` を返す。
+
+| メソッド | レベル | params | 結果・備考 |
+|---|---|---|---|
+| status | read | — | version・mode・dataDir・socket・liveRuns・caller（kind=human/run、runId・taskTitle・agentId・agentName）・limits・methods（名前とレベル） |
+| agent_list / agent_get | read | includeArchived? / id（名前かID） | `profile_list` / `profile_get` と同じ |
+| agent_export | read | id | `{name, fileName, content}`（ファイル形式は下記） |
+| agent_import | act | content, new? | 同名は更新（版+1）、`new` で同名ならCONFLICT。検証は `profile_save` と同じ。`{id, name, revision, created, ignored, notes, warnings}` |
+| agent_archive | act | id | runからは毎回画面で確認 |
+| agent_restore | act | id（アーカイブしたものの名前かID） | `profile_restore` と同じ。runからは毎回画面で確認（中身と権限に関わる引数を添える） |
+| project_list / project_get | read | — / id | |
+| project_inspect | read | path（絶対パス） | 追加せずに確かめる（DEC-89）。`{path, displayPath, name, isRepo, repos, sameBase}`。追加できない場所は VALIDATION |
+| project_add | act | path（絶対パス）, name?, repos?（inspect の名前。省略時はすべて） | フォルダを基準フォルダにして追加し、プロジェクトを返す。ファイルは変えない。runからは毎回画面で確認。同じ基準フォルダがあれば CONFLICT |
+| project_add_repos | act | id, path（絶対パス）, repos? | フォルダの中のリポジトリを足す。runからは毎回画面で確認。もう入っていれば CONFLICT |
+| project_update | write | id, name?, agent?（名前かID。"" で外す）, expectedRevision? | 権限を緩める引数のあるエージェントを既定にするときだけ、runからは毎回画面で確認（DEC-90） |
+| unit_list / unit_get / worktree_list | read | projectId / id / projectId | 画面と同じ |
+| git_state / git_changes / git_log / git_branches | read | target, repo?（git_log は limit?） | 画面の `git_repo_state` などと同じ |
+| git_diff | read | target, path, repo?, kind? | 変更一覧にあるファイルだけ。kind を省くと今の状態から選ぶ |
+| main_test_status / main_test_start / main_test_end | read / act / act | target, repo?（end は forget?） | 画面と同じ（DEC-124）。start・end は run からは画面で確認（本線・作業コピー・ブランチ・戻す先を見せる） |
+| shell_list / app_list | read | — | 開いているシェル・エディタ／開けるアプリ（default を除く） |
+| shell_open / editor_open | act | target, where? / ＋ path?, line? | 画面がペインを開く。`{done, shellId, …screen_get}`。入力・終了の口はない |
+| app_open | act | target, path?, app? か kind? | `open_in_app` と同じ（default を除く） |
+| task_list / task_get | read | filter / id | |
+| task_create / task_update / task_archive | write | projectId, title, objective? / id, expectedRevision, patch / id | archive は最新の版でアーカイブする |
+| knowledge_list / knowledge_get | read | filter / id | |
+| knowledge_import | act | title, body, kind, scopeKind, scopeId? | 常に新規として保存。runからは、メモリはDENIED（DEC-80）、ルールは毎回画面で確認（DEC-84） |
+| tool_list / tool_get | read | q?, kind?, includeArchived? / tool（IDか名前） | ツール（DEC-113）。get は OpenAPI のエンドポイントつき |
+| tool_register / tool_update | act | path（絶対パス）, name?, purpose?, usage? / tool, name?, purpose?, usage?, path? | 参照の登録・変更。runからは毎回画面で確認（内容・差分）。秘密らしい値はVALIDATION |
+| tool_archive / tool_restore | act | tool | ファイルは変えない。runからは毎回画面で確認 |
+| skill_list | read | q?, sourceKind?, includeArchived? | スキルの一覧（Claude Code / Codex への配置数つき）。includeArchived でアーカイブ済みも（`archivedAt`・`userArchived`） |
+| default_model_get / default_model_set | read / write | — / adapter, model（"" でCLIの既定） | モデルの既定（DEC-73）。`{claudeCode, codex}`（null はCLIの既定） |
+| skill_install_bundled | write | — | 同梱の yoke-cli スキルを一覧へ追加（既にあれば `created:false`）。CLIのスキルのフォルダへの配置はしない（`skill_deploy_plan` → `skill_deploy_apply` で行う） |
+| skill_get / skill_file_read | read | skill（IDか名前） / skill, path | 名前が同じスキルが複数あれば VALIDATION（IDを求める）。アーカイブ済みは対象外 |
+| skill_source_list / skill_source_candidates | read | — / projectId? | 登録したフォルダ／CLIの既定のスキルのフォルダ（登録済みかどうか） |
+| skill_source_add | write | path（絶対パス）, projectId? | 候補のフォルダならその種類で、それ以外は native_reference で登録（画面の「その他のフォルダを選択…」と同じ）。ファイルは変えない。登録したフォルダの行を返す |
+| skill_source_remove / skill_scan | write | id / — | 登録解除は索引から外すだけ（ファイルは消さない） |
+| skill_create / skill_duplicate / skill_validate | write | name, description, body? / skill / skill | yoke管理のスキルの作成・複製、構造チェック（スクリプトは実行しない） |
+| skill_deploy_plan / skill_toggle_plan | read | skill, adapter, target（personal/project）, projectId? / skill, adapter, enabled, projectId? | 書き込まない。`planId`（15分・1回）と配置先・ファイル／差分を返す |
+| skill_deploy_apply / skill_toggle_apply | act | planId | CLIのスキルのフォルダ・設定ファイルへ書く（DEC-69）。計画後の変更は CONFLICT |
+| skill_undeploy | act | deploymentId | 配置コピーをyokeの管理領域へ移す（外部で変更されていれば CONFLICT） |
+| skill_save_file | act | skill, path, content, expectedHash? | yoke管理は新しい版、ネイティブは原本へ（hash 条件付き）。提供元（vendor）は不可 |
+| skill_archive / skill_restore | act | skill（IDか名前。restore はアーカイブ済みから探す） | 一覧とエージェントから外す・戻す（DEC-164）。ファイルは変えない。CLIへ配置中は CONFLICT（先に undeploy） |
+| session_list / session_get | read | filter（`agent` は名前かID） / sessionId |。文脈の実測（DEC-144）：`context.usedTokens`（今の会話の量）、`ctxFirstTokens`・`ctxPeakTokens`・`ctxCompactions`・`ctxEstimate{startTokens, conditionalTokens, files, cliContext}` |
+| session_fork_draft | read | runId, itemId | 分岐用の引用と同じタスク・作業場所。書き込み・起動はしない（DEC-185。戻り値は上のTauri一覧と同じ） |
+| session_handoff_draft | runId | 新しいセッションで続けるための引き継ぎメモ（DEC-148。書き込まない）：`{runId, taskId, adapter, profileId（今も使えるエージェント）, sessionName, workspace（前のセッションと同じ）, changedFiles, text, live}` |
+| context_check | request: {projectId, profileId?} | 指示ファイルの診断（DEC-150。読むだけ）：プロジェクトの既定の作業フォルダ（なければ起動の場所）で、CLI が自分で読むファイル `files[]`（DEC-144 の行＋`tracked`）、`startTokens`・`conditionalTokens`、`findings[{id, kind: large/bigSection/duplicate/duplicateAcross/missingImport, path, label, line, message, detail, tokens, fix: removeDuplicate/removeImport/moveSection?, other}]` |
+| context_fix_plan / context_fix_apply | request: {projectId, profileId?, findingId} / planId | 直し方の計画（差分 `diff`・`warnings`・移す知識 `knowledge{title, scopeKind}`。ファイルは変えない）／適用（原本の hash が計画のときと同じときだけ原子的に保存。元の中身を `<データ>/instruction-history/` に残す。moveSection は「常に渡す・必要なときだけ」の知識を作る。結果 `{path, backup, knowledgeId}`）。画面からはパスを受け取らない |
+| run_context / context_recent | runId / request?: {days?(30), limit?(10), projectId?, adapter?} | 振り返り（DEC-151。読むだけ）：`{firstTokens, peakTokens, compactions, estimate, current, resumed, loads[{path, memoryType, loadReason, chars}], heavyOutputs[{tool, summary, chars, tokens}]（Claude Code の会話ログ、上位10）, toolTotals[]}` ／ 最大の多い順の `runs[]`（測れたもの、アシスタントを除く） |
+| context_analysis | runId | コンテキストの分析（DEC-172。読むだけ。会話ログの全文を読む。64MB まで、.zst は展開）：`{available, reason?, adapter, resumed, runFirstTokens, estimateTokens, cliTokens（最初の応答−見積もり。再開でないとき）, runStartStep（再開でこの起動の最初の応答）, steps[{ts, tokens, delta, cacheRead, cacheWrite, uncached, output, model, request, afterCompact, adds[{kind: toolResult/toolInput/user/assistant/cli, tool?, label, tokens}]（上位3、概算）, added}]（新しい1000）, stepsOmitted, requests[{ts, text, startTokens, endTokens, delta, steps, tools, output, durationMs, compacted, top[]}]（新しい300）, requestsOmitted, compactions[{ts, preTokens, postTokens, request}], breakdown[{kind: start/…/other, tokens}]（最後の圧縮の後。合計は current）, current, firstTokens, cache{read, write, uncached, output, steps}, repeats[{tool, label, count, tokens}], subagents[{label, agentType, used, returned}], images}`。tokens・delta は実測、adds・breakdown の種類は文字数からの概算。DB へ保存しない |
+| agent_usage | id | エージェントのスキルと必要なときだけの知識が、直近20回の起動（Claude Code）で呼ばれた回数（DEC-152）：`{runs, skills[{id, name, launches, invocations, lastAt, unused}], knowledge[{id, title, skill, launches, invocations, lastAt, unused}]}`。launches は起動時にそれを持っていた起動の数。3回以上で0回なら unused |
+| session_plan | read | `session_plan_launch` と同じ＋agent?（名前かID） | プレビュー＋`usesCliQuota`・`note` |
+| session_launch / session_resume | act | planId / sessionId | 結果に利用枠の注記。再開はそのセッションの前回の作業フォルダ（DEC-107） |
+| session_interrupted / session_resume_interrupted | read / act | — | `interrupted_list`・`interrupted_resume`（再開できるものすべて）と同じ |
+| session_send | act | runId, text（10万字まで）, wait?（{until, timeoutSec}） | 自動化（DEC-45）と同じ条件：応答終了のClaude Codeだけ。承認待ち・入力待ち・作業中はCONFLICT（承認を代行しない）。wait は送信前のhookの連番を基準に待つ |
+| session_stop | act | runId, mode（interrupt/graceful/force） | |
+| session_rename | write | sessionId, name | |
+| session_handoff_draft | read | runId | 引き継ぎメモ（DEC-148） |
+| session_fork_draft | read | runId, itemId | 選択地点までの会話の引用（DEC-185） |
+| context_check / context_fix_plan | read | projectId, agent?（名前かID）／＋findingId | 指示ファイルの診断・直し方の計画（DEC-150） |
+| context_fix_apply | act | planId | 指示ファイルを直す（run からは画面で確認） |
+| session_context / context_recent | read | runId ／ days?, limit? | 文脈の振り返り（DEC-151） |
+| session_context_analysis | read | runId | コンテキストの分析（DEC-172。`context_analysis` と同じ）。yoke-cli `session analyze <runId>` |
+| agent_usage | read | name（名前かID） | スキル・知識の使われ方（DEC-152） |
+| session_wait | read | runId, until（response_finished/exited）, timeoutSec（既定600・最大3600） | すでにその状態なら即座に返る。時間切れはCONFLICT（retryable）。Codexの response_finished はUNSUPPORTED |
+| session_tail | read | runId, limit? | 会話ログの直近の発言（`available=false` もある）。端末の生出力は返さない |
+| attention_list | read | — | 承認待ち・入力待ち（答える口はない。画面の `approval_pending`・`approval_answer` だけ。DEC-101） |
+| usage_summary | read | from?, to?, projectId? | range・kpis・coverage・quotas・filtersNotApplied（実測・推定・利用枠を分けたまま） |
+| workspace_open / workspace_arrange | write | runId / arrange（tab/auto/row/col） | `screen_open`（session）・画面の操作と同じ経路（DEC-86） |
+| screen_get | read | — | 今の画面（screen・id・dialog・visible・arrange・tabs[].panes[]）。本文・入力中の文字は含まない |
+| screen_open | write | screen, id?, tab?（projectだけ）, where?（task・sessionだけ。auto/tab/row/col） | 対象の存在を確かめてから画面へ送る |
+| screen_file / screen_changes / screen_issue | write | target, path / target, where? / projectId, key | ファイル表示（DEC-82と同じ検証）・変更レビュー・課題 |
+| screen_new_work / screen_launch | write | projectId, title?, objective?, repos?, branch?, base?, issues? / taskId, agent?, workspace? | ダイアログに値を入れて開くだけ（作成・起動は人） |
+| screen_pane | write | paneId, op（focus/zoom/unzoom/close） | シェル・エディタ・未保存のペインは閉じない |
+| issue_sources / issue_list / issue_get | read | projectId / projectId＋画面と同じ request（source・repo・pr・project・state・mine・query） / projectId, key | 課題の取得だけ（DEC-52の画面と同じ） |
+| work_propose | write | projectId, title, branch, base?, repos?（1つだけのプロジェクトは省略可）, objective?, agent?（名前かID。省略時はプロジェクトの既定）, issues?, launch?（既定true）, reason? | 変更案（DEC-67）を作る。作業フォルダの計画まで作り、問題があればVALIDATION。何も作らない。起動する案は利用枠の注記つき |
+| launch_propose | write | taskId, agent?, workspace?（省略時は前回の作業フォルダ）, prompt?, reason? | 既存のタスクを起動する変更案。起動計画まで作る |
+| proposal_list / proposal_get | read | status?（pending/applied/rejected/handed_off/failed/expired/all）, mine?（runからだけ）, limit? / id | 確認待ちを先に、新しい順 |
+| proposal_wait | read | id, timeoutSec（1〜300、既定300） | 決まるまで待つ。時間切れはCONFLICT（retryable。案は確認待ちのまま） |
+
+**画面の操作（DEC-86）**：本体がイベント `control:screen`（id・by・expiresInMs・focusWindow・action）を送り、画面が Tauriコマンド `screen_reply`（id, ok, data, message。ソケットには出さない）で結果を返す。画面が断ったとき（人が操作中・ダイアログ表示中）と20秒以内に返事がないときは CONFLICT（retryable）。run からは1分20回まで（超えると DENIED）。
+
+**終了コード**（`yoke-cli`）：0 成功 / 1 検証・その他 / 2 競合（CONFLICT） / 3 接続できない（JSONのcodeは `UNAVAILABLE`） / 4 対象なし（NOT_FOUND） / 5 拒否（DENIED）。`--json` の出力は `{"ok":true,"data":…}` / `{"ok":false,"error":AppError}`。
+
+**エージェントのファイル形式**：先頭のfrontmatterに `name`（必須）・`icon`・`summary`（Claude Codeの `description` も読む。先頭1行・100字）・`cli`（claude_code/codex）・`model`（空・`inherit` はCLIの既定）・`knowledge`・`skills`・`yoke-tools`（タイトル/名前かID。名前は有効なものだけ、IDはアーカイブ済みも解決して紐づけを残す。書き出しはアーカイブ済みと同名があるものをIDで書く。DEC-168）・`args`（追加の引数）・`context`（selected/project/all。DEC-74）、本文が役割の指示。yokeにない項目（`tools` 等）は無視して `ignored` に返す。書かれていない項目は更新時に変えない。
+
+**変更案（DEC-67）**：表 `proposals`（スキーマv7）。確認待ちは1つのrunにつき10件まで（超えたらDENIED）、24時間で `expired`。ソケットには反映・却下の口がない（`proposal_apply` 等は未知のメソッドとしてVALIDATION）。反映は画面の `proposal_apply(id, expectedRevision)`：版が違えば・確認済みならCONFLICT。作成時のプレビューを作り直し、作成時になかった警告があれば反映せずプレビューを更新してCONFLICT（案は確認待ちのまま）。反映の失敗は `failed`（message に理由）。`work` は「新しい作業」と同じ（作業フォルダの作成か共有→タスク→起動）。起動前に確かめる点（`launchBlockers`）があれば起動せず、作業フォルダとタスクだけを作る。起動したrunの `parent_run_id` は提案元のrun（上限は runからの起動と同じ）。domain通知 `proposals`、OS通知は `notifyApproval` に従う。
+
+**アシスタント（DEC-67）**：画面用の `assistant_state()`（available・reason・model・agent・run（`session_list` の行）・live・resumeSessionId・cwd・controlAvailable・pendingProposals。何も作らない）、`assistant_start(request: {model?, resume?, prompt?})`（prompt は最初の依頼。起動時の引数で渡し、`promptSent`・`promptReason` を返す。DEC-93）（稼働中ならそれを返す。内部プロジェクト（`projects.kind='assistant'`、作業フォルダ `<データ>/<mode>/assistant/`）とタスク、エージェント（設定 `assistantAgentId`、なければ「yoke 操作」）を用意して起動）、`proposal_list(filter?)`、`proposal_apply`、`proposal_edit(id, expectedRevision, patch)`（確認待ちの案を人が直す。work は title・objective・agent・launch・showChanges、launch は agent・prompt。プレビューを作り直す。画面だけ。DEC-93）、`proposal_reject(id, reason?)`、`proposal_handoff(id)`。設定 `assistantModel`（空はCLIの既定）。`session_plan_launch` の request に `model`（キーなし・nullはエージェントの設定のまま、""はCLIの既定）。内部プロジェクトとそのタスク・セッションは `project_list`・`task_list`（projectIdなし）・`session_list`（対象の指定なし。`includeAssistant` で含める）・ダッシュボードの確認待ちタスク数に出さない。yokeが起動するrunの PATH の先頭に `<データ>/<mode>/runtime/bin/`（起動中のアプリに同梱の yoke-cli へのリンクだけを置く）を入れる。
+
+**画面用のコマンド**：`control_confirm_list`、`control_confirm_answer(id, allow, remember)`、`control_audit_list(limit?)`、`cli_link_status` / `cli_link_install`（同梱の `yoke-cli` を `~/.local/bin/yoke-cli` へシンボリックリンク。既存のファイル・別の場所を指すリンクはCONFLICTで置き換えない）、`profile_template`（「yoke 操作」のひな形。保存しない）、`skill_install_bundled`（yoke-cliのスキルを管理スキルとして追加。既にあればそれを返す）。
+
+## ストリーム
+
+- terminal出力：Tauri Channelのbinary frameまたはUint8Array。runId、stream sequence、bytes。
+- domain通知：`domain:changed` の `{cursor, entity, id}`。レコード差分・revisionは通知に含めず、UIが対応するsnapshotを再取得する。
+- 統計更新：バッチ通知にし、1 tokenごとに全画面を再描画しない。
+
+購読解除でCLIを終了させない。画面切替でxterm instanceを維持する。rendererがクラッシュした後の完全な端末画面復元は、V1では保証しない。復帰時に表示をリセットした場合は説明し、プロセス状態とDBのsnapshotは復元する。途中のANSI byte tailを完全な画面checkpointと呼ばない。
+
+## エラーメッセージ例
+
+- CONFLICT：他の操作でファイルが更新されています。現在の内容と編集案を比較してください。
+- UNSUPPORTED：このCodexセッションは詳細usageを取得していません。アカウント利用枠は別欄で確認できます。
+- AUTH_REQUIRED：CLI側で認証が必要です。該当ターミナルを開いてください。
+- IO：保存できませんでした。元のファイルは変更されていません。
+
+最後のIO例は、実際に原子的保存で原本を維持できた場合のみ使う。失敗段階に応じて正直に表示する。

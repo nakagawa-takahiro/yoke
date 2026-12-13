@@ -1,0 +1,77 @@
+// タスクの起動の設定（DEC-138）の欄：エージェント・モデル・権限モード。新しい作業とタスク詳細で使う。
+// 空は「既定」。エージェントが Codex ならモデル・モードは出さない（この見直しでは Codex を対象にしない）。
+import { call } from "../../shared/ipc";
+import { useQuery } from "../../shared/useQuery";
+import { Field } from "../../shared/ui";
+import { tr } from "../../shared/i18n";
+import { modeLabel } from "../sessions/switchModes";
+import { LAUNCH_MODELS, LAUNCH_MODES, launchSummary, type LaunchFields } from "./taskLaunch";
+
+export interface LaunchContext {
+  /** 使われるエージェントの名前（選んだもの、なければプロジェクトの既定）。なしなら null */
+  agentName: string | null;
+  codex: boolean;
+  /** 「既定」のときに使われるモデル（エージェントのモデル、なければ設定の既定） */
+  defaultModel: string | null;
+  profiles: any[];
+  projectAgentName: string | null;
+}
+
+export function useLaunchContext(f: LaunchFields, project: { defaultProfileId?: string | null; defaultAdapter?: string | null } | null | undefined): LaunchContext {
+  const profiles = useQuery(["profiles"], () => call<any[]>("profile_list"), []);
+  const settings = useQuery(["settings"], () => call<any>("settings_get"), []);
+  const list = profiles.data ?? [];
+  const projectAgent = list.find((p) => p.id === project?.defaultProfileId) ?? null;
+  const agent = f.profileId ? (list.find((p) => p.id === f.profileId) ?? null) : projectAgent;
+  const adapter: string = agent?.config?.adapter ?? project?.defaultAdapter ?? "claude_code";
+  const codex = adapter === "codex";
+  const agentModel = String(agent?.config?.model ?? "").trim();
+  const settingModel = String(settings.data?.defaultModelClaude ?? "").trim();
+  return { agentName: agent?.name ?? null, codex, defaultModel: agentModel || settingModel || null, profiles: list, projectAgentName: projectAgent?.name ?? null };
+}
+
+export function launchText(f: LaunchFields, ctx: LaunchContext): string {
+  return launchSummary(f, ctx);
+}
+
+/** エージェント・モデル・モードの選択欄 */
+export function LaunchSelects({ value, onChange, ctx }: { value: LaunchFields; onChange: (v: LaunchFields) => void; ctx: LaunchContext }) {
+  return (
+    <>
+      <Field label={tr("エージェント", "Agent")}>
+        <select value={value.profileId} onChange={(e) => onChange({ ...value, profileId: e.target.value })}>
+          <option value="">{ctx.projectAgentName ? tr(`プロジェクトの既定（${ctx.projectAgentName}）`, `Project default (${ctx.projectAgentName})`) : tr("プロジェクトの既定（なし）", "Project default (none)")}</option>
+          {ctx.profiles.map((p) => (
+            <option key={p.id} value={p.id}>
+              {tr(<>{p.name}（{p.config?.adapter === "codex" ? "Codex" : "Claude Code"}）</>, <>{p.name} ({p.config?.adapter === "codex" ? "Codex" : "Claude Code"})</>)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {!ctx.codex && (
+        <>
+          <Field label={tr("モデル", "Model")}>
+            <select value={value.model} onChange={(e) => onChange({ ...value, model: e.target.value })}>
+              <option value="">{ctx.defaultModel ? tr(`既定（${ctx.defaultModel}）`, `Default (${ctx.defaultModel})`) : tr("既定（CLIの設定）", "Default (CLI setting)")}</option>
+              {LAUNCH_MODELS.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={tr("権限モード", "Permission mode")} hint={value.permissionMode === "auto" ? tr("CLIが許可するかを判断します。起動の前に確認を出します", "The CLI decides on permissions. You'll be asked to confirm before launch") : undefined}>
+            <select value={value.permissionMode} onChange={(e) => onChange({ ...value, permissionMode: e.target.value })}>
+              <option value="">{tr("既定（CLIの設定）", "Default (CLI setting)")}</option>
+              {LAUNCH_MODES.map((m) => (
+                <option key={m} value={m}>
+                  {modeLabel(m)}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </>
+      )}
+    </>
+  );
+}

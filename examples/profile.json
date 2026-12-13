@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "profile-implementation",
+  "name": "実装用（例）",
+  "icon": "🛠️",
+  "summary": "架空の例。小さな変更を実装し、テストを添える",
+  "revision": 1,
+  "adapter": "claude_code",
+  "model": null,
+  "extraArgv": [],
+  "knowledgeIds": [
+    "memory-auth-example"
+  ],
+  "skillIds": [],
+  "toolIds": [],
+  "workingDirectoryPolicy": "new_worktree",
+  "integrationSettings": {
+    "activityEvents": true,
+    "statusline": true,
+    "telemetry": true
+  },
+  "secretReferences": [],
+  "notes": "架空の例。model=nullはCLI既定を使用。利用可能なcapabilityへ起動時に解決する。",
+  "instructions": "架空の例。あなたはこのプロジェクトの実装担当です。\n- 変更は小さく分け、テストを添える"
+}

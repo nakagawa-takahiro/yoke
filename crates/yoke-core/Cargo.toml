@@ -1,0 +1,36 @@
+[package]
+name = "yoke-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "yoke: domain, persistence and CLI adapters (no Tauri dependency)"
+
+[dependencies]
+yoke-i18n = { path = "../yoke-i18n" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+rusqlite = { version = "0.37", features = ["bundled", "backup"] }
+uuid = { version = "1", features = ["v4", "v7"] }
+base64 = "0.22"
+sha2 = "0.10"
+hex = "0.4"
+chrono = { version = "0.4", features = ["serde"] }
+chrono-tz = "0.10"
+thiserror = "2"
+portable-pty = "0.9"
+crossbeam-channel = "0.5"
+parking_lot = "0.12"
+tiny_http = "0.12"
+opentelemetry-proto = { version = "0.31", default-features = false, features = ["gen-tonic-messages", "metrics", "logs"] }
+prost = "0.14"
+libc = "0.2"
+yaml-rust2 = "0.10"
+toml_edit = "0.23"
+similar = "2"
+# Codexの会話ログ（終了後に .jsonl.zst へ圧縮される）を読むための純Rustのzstd展開
+ruzstd = "0.8"
+log = "0.4"
+
+[dev-dependencies]
+tempfile = "3"

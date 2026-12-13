@@ -1,0 +1,24 @@
+name: Bug report / 不具合
+description: Report a reproducible problem without private data / 実データを含めずに再現方法を報告
+body:
+  - type: markdown
+    attributes:
+      value: "Do not include credentials, real conversations, unrelated source code, or personal paths. For vulnerabilities, see SECURITY.md. / 認証値・実会話・他プロジェクトの原文・個人パスは添付しないでください。脆弱性はSECURITY.mdの窓口へ。"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 再現手順
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior / 期待した結果と実際の結果
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: macOS, yoke, CLI versions / 各バージョン
+    validations:
+      required: true

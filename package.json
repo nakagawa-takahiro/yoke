@@ -1,0 +1,71 @@
+{
+  "name": "yoke",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "yoke: Claude Code / Codex をプロジェクト・タスク単位で起動・管理するmacOSアプリ",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev:web": "vite",
+    "build:web": "tsc --noEmit -p tsconfig.json && vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:web": "vitest run",
+    "icons:generate": "node scripts/generate-icons.mjs",
+    "prepare:bridge": "node scripts/prepare-bridge.mjs debug",
+    "prepare:bridge:release": "node scripts/prepare-bridge.mjs release",
+    "tauri": "tauri",
+    "dev": "npm run prepare:bridge && node scripts/dev.mjs",
+    "build": "npm run prepare:bridge:release && tauri build",
+    "test:rust": "npm run prepare:bridge && cargo test --workspace",
+    "lint:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings",
+    "check:i18n": "node tools/check-i18n.mjs",
+    "check:components": "node tools/check-components.mjs",
+    "worktree:new": "node scripts/new-worktree.mjs",
+    "check": "npm run typecheck && npm run check:i18n && npm run check:components && npm run test:web && npm run test:tooling && npm run test:rust && npm run check:docs && npm run check:public",
+    "docs:generate": "node tools/generate-docs.mjs",
+    "docs:diagrams": "node tools/render-diagrams.mjs",
+    "check:docs": "node tools/generate-docs.mjs --check && node tools/check-markdown.mjs && node tools/check-diagrams.mjs && node scripts/python.mjs tools/validate_package.py",
+    "check:public": "node tools/check-public.mjs",
+    "export:public": "node tools/export-public.mjs",
+    "test:tooling": "node --test tools/*.test.mjs && node scripts/python.mjs -m unittest discover -s tools -p \"test_*.py\""
+  },
+  "dependencies": {
+    "@tauri-apps/api": "~2.12.5",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/addon-search": "0.16.0",
+    "@xterm/addon-unicode11": "0.9.0",
+    "@xterm/addon-web-links": "0.12.0",
+    "@xterm/xterm": "6.0.0",
+    "pdfjs-dist": "6.5.438",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "~2.12.6",
+    "@types/react": "19.3.1",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "github-slugger": "2.0.0",
+    "jsdom": "26.1.0",
+    "mermaid": "12.4.1",
+    "puppeteer-core": "26.1.0",
+    "remark-parse": "11.0.0",
+    "typescript": "7.0.2",
+    "unified": "11.0.5",
+    "vite": "8.3.8",
+    "vitest": "5.1.1"
+  },
+  "volta": {
+    "node": "24.4.1"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nt-718/yoke.git"
+  }
+}
