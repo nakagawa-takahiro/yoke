@@ -1414,3 +1414,8 @@ memo.md と添付画像の指摘。検証対象のプロジェクト を読み�
 ユーザーの選択：公開リポジトリへ移って開発する。Issue は移し、名前は yoke のまま同じパスに置く。
 
 - [x] docs/21 に「公開後の開発」を追加し、CONTRIBUTING（日英）を合わせた。ADR・状態ファイル・docs/13 の旧 Issue 番号を「公開前の Issue #N」と書き換えた
+- [x] 最新の main を `npm run export:public` で書き出し、出力先で `npm ci`・Python依存の導入・`npm run check` が成功（Web 477件・Rust 406件、2件ignore・ツール・文書・公開候補）。新しい履歴で `npm run check:public -- --history` が成功
+- [x] GitHub の旧 `nt-718/yoke` を `nt-718/yoke-private`（非公開）に改名し、新しい `nt-718/yoke` を非公開で作成して push
+- [x] 開いていた Issue 7件（公開前の #14〜#19・#23）を #1〜#7 として作り直し、元は移した先を書いて閉じた
+- [x] 手元は、旧チェックアウトを `yoke-private/` へ移し、作業ツリー17件のリンクを `git worktree repair` で直した。新しいリポジトリを元のパスに置いた
+- [ ] 未実施：公開への切り替え、Private vulnerability reporting の有効化、公開後の CI の `--history` 検査
