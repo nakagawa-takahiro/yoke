@@ -335,7 +335,7 @@ impl Core {
         }))
     }
 
-    /// 同じ基準フォルダのプロジェクト（登録解除したものを除く）。
+    /// 同じ基準フォルダのプロジェクト（アーカイブしたものを除く）。
     fn projects_with_base(&self, path: &Path) -> Result<Vec<Value>> {
         let path_s = path.to_string_lossy().to_string();
         self.db.with(|c| {
@@ -737,7 +737,7 @@ impl Core {
     }
 
     /// フォルダを選んで、そのままプロジェクトにする（フォルダのリポジトリをすべて含め、フォルダを基準フォルダにする）。
-    /// 同じフォルダを基準にしたプロジェクトがあればそれを返す（登録解除済みなら戻す）。AC-03。
+    /// 同じフォルダを基準にしたプロジェクトがあればそれを返す（アーカイブ済みなら戻す）。AC-03。
     pub fn project_register(&self, selected: &Path) -> Result<Value> {
         let picked = self.folder_candidates(selected)?;
         let canon_s = picked.path.to_string_lossy().to_string();

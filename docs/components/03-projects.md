@@ -7,15 +7,15 @@
 | ルート | `{ screen: "projects" }`・`{ screen: "project", id }` |
 | コード | `src/features/projects/Projects.tsx` › `Projects`・`ProjectDetail`・`ProjectSettings`。`ProjectRepos.tsx` › `StartFromFolder`・`CreateProject`・`ProjectRepoSettings`。`UnitPanel.tsx` › `UnitPanel`・`CreateUnit`・`UnitPlanView`・`MoveUnit`・`RemoveUnit`。`WorktreePanel.tsx`・`IssuesPanel.tsx`・`ProjectFiles.tsx`・`ProjectEditor.tsx`・`context/ContextPanel.tsx` |
 | 入口 | サイドメニューの「プロジェクト」・g p・クイックオープン・ダッシュボードの「プロジェクトを作成」 |
-| データ | `project_list`・`project_get`・`task_list`・`project_sources`・`project_plan`・`project_create`・`project_update`・`project_unregister`・`project_set_base`・`project_add_repos`・`project_remove_repo`・`unit_*`・`project_set_home`・`context_check`・`shell_list` |
+| データ | `project_list`・`project_get`・`task_list`・`project_sources`・`project_plan`・`project_create`・`project_update`・`project_archive`・`project_restore`・`project_set_base`・`project_add_repos`・`project_remove_repo`・`unit_*`・`project_set_home`・`context_check`・`shell_list` |
 | 参考画面 | [撮影時点を明記したデモ](../screenshots/README.md)。現行の要素・操作・状態は本書の表を正本とする |
-| 要件 | docs/02 S02。DEC-44・52・58・78・83・91・92・125・131・150 |
+| 要件 | docs/02 S02。DEC-44・52・58・78・83・91・92・125・131・150・199 |
 
 ## 領域の並び
 
 ```text
 プロジェクトの一覧 proj.list
-├ 見出し行（登録解除済み・作成）
+├ 見出し行（アーカイブ済み・作成）
 └ 一覧の表（行を押すと詳細）
 
 プロジェクトの詳細 proj.detail
@@ -31,7 +31,7 @@
   ├ 文脈 proj.context
   └ 設定 proj.settings              … リポジトリ・基本
 
-ダイアログ：新しいプロジェクト proj.create・新しい作業フォルダ proj.create-unit・作業フォルダを移す proj.move-unit・作業フォルダを片付ける proj.remove-unit・登録解除の確認 proj.unregister
+ダイアログ：新しいプロジェクト proj.create・新しい作業フォルダ proj.create-unit・作業フォルダを移す proj.move-unit・作業フォルダを片付ける proj.remove-unit・アーカイブの確認 proj.archive
 ```
 
 ## 領域
@@ -42,15 +42,15 @@
 | --- | --- |
 | コード | `Projects.tsx` › `Projects` |
 | 部品 | `ui.PageHead`・`ui.Card`・`ui.Empty`・`ui.Pill`・`ui.Button`・`ui.ErrorBox`・`ui.Loading` |
-| データ | `project_list`（`includeUnregistered`） |
+| データ | `project_list`（`includeArchived`） |
 | 状態 | 読み込み中・失敗（再試行）。0件は「プロジェクトなし」と「プロジェクトを作成」 |
 
 | ID | 呼び名 | 種類 | 操作 → 結果 | 出る条件・状態 |
 | --- | --- | --- | --- | --- |
-| `proj.list.unreg` | 「登録解除済み」 | 切替 | 入れる → 登録を解除したプロジェクトも出す | |
+| `proj.list.archived` | 「アーカイブ済み」 | 切替 | 入れる → アーカイブしたプロジェクトも出す（DEC-199） | |
 | `proj.list.create` | 「作成」 | ボタン（主） | 押す → 新しいプロジェクトのダイアログ（`proj.create`）。作ると詳細へ | |
 | `proj.list.row` | プロジェクトの行 | 行 | 押す → プロジェクトの詳細 | |
-| `proj.list.row.name` | 名前・タグ | 表示 | — | 「登録解除済み」「フォルダなし」のバッジ（切替と同じ言葉。DEC-195） |
+| `proj.list.row.name` | 名前・タグ | 表示 | — | 「アーカイブ済み」「フォルダなし」のバッジ（切替と同じ言葉。DEC-195・196） |
 | `proj.list.row.folder` | 「フォルダ」 | 表示 | ホバー → 作業フォルダのパス | 作業フォルダがあればそのパス |
 | `proj.list.row.repos` | 「リポジトリ」 | 表示 | ホバー → リポジトリの一覧 | |
 | `proj.list.row.counts` | 「タスク」「レビュー待ち」「稼働中」 | 表示 | 見出しのホバー → 数え方 | |
@@ -73,11 +73,20 @@
 | `proj.detail.head.changes` | 「変更」 ▾ | ボタン | 押す → 変更レビューを開く（`ws.open-menu`） | リポジトリがあるとき |
 | `proj.detail.head.new-work` | 「新しい作業」 | ボタン（主） | 押す → 共通の新しい作業のダイアログ（このプロジェクト） | リポジトリがない場合もタスクだけ作成できる（DEC-184） |
 
+### アーカイブの案内（Archived notice） `proj.detail.archived-notice`
+
+アーカイブしたプロジェクトの詳細だけに出します（DEC-199）。
+
+| ID | 呼び名 | 種類 | 操作 → 結果 | 出る条件・状態 |
+| --- | --- | --- | --- | --- |
+| `proj.detail.archived-notice` | 「アーカイブしたプロジェクトです。…」 | 案内 | — | `archivedAt` があるとき。見出し行とタスクの「新しい作業」は押せない。作業フォルダの案内は出さない |
+| `proj.detail.archived-notice.restore` | 「戻す」 | ボタン | 押す → `project_restore`。結果はトースト | |
+
 ### 作業フォルダの案内（Working folder notice） `proj.detail.unit-notice`
 
 | ID | 呼び名 | 種類 | 操作 → 結果 | 出る条件・状態 |
 | --- | --- | --- | --- | --- |
-| `proj.detail.unit-notice.text` | 「既定の作業フォルダがありません…」／「本線のクローンを直接使っています…」 | 表示 | — | 既定の作業フォルダがなく、リポジトリがあるとき |
+| `proj.detail.unit-notice.text` | 「既定の作業フォルダがありません…」／「本線のクローンを直接使っています…」 | 表示 | — | 既定の作業フォルダがなく、リポジトリがあり、アーカイブしていないとき |
 | `proj.detail.unit-notice.see` | 「作業フォルダを見る」 | ボタン | 押す → 作業フォルダのタブ | 作業フォルダが1つ以上あるとき |
 | `proj.detail.unit-notice.create` | 「作業フォルダを作成」 | ボタン | 押す → `proj.create-unit`（既定にする） | |
 
@@ -223,7 +232,7 @@ CLI が自分で読む指示ファイルの大きさと、見直しの候補で�
 | --- | --- |
 | コード | `ProjectRepos.tsx` › `ProjectRepoSettings`（リポジトリ）・`Projects.tsx` › `ProjectSettings`（基本） |
 | 部品 | `ui.Card`・`ui.Field`・`ui.Button`・`ui.Modal`・`ui.Pill` |
-| データ | `project_set_base`・`project_remove_repo`・`project_add_detected`・`project_add_repos`・`project_update`・`project_unregister`・`profile_list` |
+| データ | `project_set_base`・`project_remove_repo`・`project_add_detected`・`project_add_repos`・`project_update`・`project_archive`・`project_restore`・`profile_list` |
 
 | ID | 呼び名 | 種類 | 操作 → 結果 | 出る条件・状態 |
 | --- | --- | --- | --- | --- |
@@ -239,7 +248,8 @@ CLI が自分で読む指示ファイルの大きさと、見直しの候補で�
 | `proj.settings.adapter` | 「既定のCLI」 | 選択 | 選ぶ（未設定・Claude Code・Codex） | |
 | `proj.settings.agent` | 「既定のエージェント」 | 選択 | 選ぶ | |
 | `proj.settings.save` | 「保存」 | ボタン（主） | 押す → `project_update`。結果はトースト | 読んだときの版を条件にする |
-| `proj.settings.unregister` | 「登録解除」 | ボタン（危険） | 押す → `proj.unregister` | |
+| `proj.settings.archive` | 「アーカイブ」 | ボタン（危険） | 押す → `proj.archive` | アーカイブしていないとき |
+| `proj.settings.restore` | 「戻す」 | ボタン | 押す → `project_restore`。結果はトースト | アーカイブ済みのとき（DEC-199） |
 
 ### 新しいプロジェクト（Create project） `proj.create`
 
@@ -283,19 +293,19 @@ CLI が自分で読む指示ファイルの大きさと、見直しの候補で�
 | `proj.create-unit.review` | 「確認」 | ボタン（主） | 押す → 計画（作成先・フォルダ・ブランチ・方法・基準）を出す | 名前が空・リポジトリなしでは押せない |
 | `proj.create-unit.create` | 「作成」 | ボタン（主） | 押す → 作る | 「作成中…（数分かかることがあります）」 |
 
-### 作業フォルダを移す・片付ける・登録解除（Move / clean up / unregister） `proj.move-unit`・`proj.remove-unit`・`proj.unregister`
+### 作業フォルダを移す・片付ける・アーカイブ（Move / clean up / archive） `proj.move-unit`・`proj.remove-unit`・`proj.archive`
 
 | ID | 呼び名 | 種類 | 操作 → 結果 | 出る条件・状態 |
 | --- | --- | --- | --- | --- |
 | `proj.move-unit` | 作業フォルダを移す | ダイアログ | 「移す先」を選んで「移す」→ 登録先だけを変える（ファイル・ブランチはそのまま） | 移せる先がなければ「移せるプロジェクトなし」 |
 | `proj.remove-unit` | 作業フォルダを片付ける | ダイアログ | 場所・設定の退避先・リポジトリごとの状態を見て「片付ける」 | 押している間は「片付けています…」。片付けられない理由があれば押せない |
-| `proj.unregister` | 「登録を解除しますか？」 | ダイアログ | 「登録解除」→ 解除してプロジェクトの一覧へ。「キャンセル」 | 本文「フォルダ・ファイル・Git・タスクの履歴は残ります。」。エディタのタブに未保存があれば解除しない |
+| `proj.archive` | 「アーカイブしますか？」 | ダイアログ | 「アーカイブ」→ アーカイブしてプロジェクトの一覧へ（トーストで戻し方を案内）。「キャンセル」 | 本文「一覧・起動・ファイルの対象から外します。フォルダ・ファイル・Git・タスクの履歴は残り、あとで戻せます。」。エディタのタブに未保存があればアーカイブしない。稼働中のセッションがあれば失敗（トースト） |
 
 ## 点検メモ
 
 書いていて見つけたものです。直すかどうかは未決です。
 
-- [x] **1. 同じ状態に2つの言葉**（DEC-195 で直した。切替もバッジも「登録解除済み」にした）。一覧の切替は「解除済み」、行のバッジは「登録解除」。
+- [x] **1. 同じ状態に2つの言葉**（DEC-195 で直した。切替もバッジも「登録解除済み」にした。DEC-199 で「アーカイブ済み」に改名）。一覧の切替は「解除済み」、行のバッジは「登録解除」。
 - [x] **2. 「ブラウザ」の失敗を捨てている**（DEC-191 で直した。失敗はトースト）。課題の「ブラウザ」は `open_external` の失敗を `.catch(() => {})` で捨てる（トーストも出ない）。
 - [x] **3. ホバーの説明に「git worktree」が地の文で出る**（DEC-195 で直した。「作業フォルダ（git worktree）」の補足の形にした）。新しいプロジェクトの「作業フォルダを作る」のホバーが「選んだリポジトリの git worktree をまとめて作り…」。docs/20 §1 はホバー・詳細でも「（git worktree）」の補足の形だけを許している。
 - [x] **4. タスクの作り方が2つある**（DEC-184）。見出し・タスク一覧・空の一覧の入口を「新しい作業」に統一。旧領域 proj.create-task とその子要素を廃止し、共通画面で作業場所を後で選ぶことも可能にした。

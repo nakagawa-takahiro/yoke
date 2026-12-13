@@ -451,7 +451,7 @@ fn project_add_repos(c: &Core, _: &Caller, p: &Value) -> Result<Value> {
 fn project_update(c: &Core, _: &Caller, p: &Value) -> Result<Value> {
     let id = req_str(p, "id")?;
     let cur = c.project_get(id)?;
-    if cur["kind"] != "normal" || !cur["unregisteredAt"].is_null() {
+    if cur["kind"] != "normal" || !cur["archivedAt"].is_null() {
         return Err(AppError::validation(tr!(
             "このプロジェクトは変更できません",
             "This project can't be changed"

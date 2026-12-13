@@ -166,10 +166,10 @@ impl Core {
         };
         let project_id = task["projectId"].as_str().unwrap_or("").to_string();
         let project = self.project_get(&project_id)?;
-        if project["unregisteredAt"].is_string() {
+        if project["archivedAt"].is_string() {
             return Err(AppError::validation(tr!(
-                "登録解除されたプロジェクトです",
-                "The project is unregistered"
+                "アーカイブしたプロジェクトです。戻してから起動してください",
+                "The project is archived. Restore it before starting"
             )));
         }
 

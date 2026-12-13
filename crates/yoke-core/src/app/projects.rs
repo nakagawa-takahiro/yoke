@@ -1,5 +1,5 @@
 //! プロジェクトとタスク。プロジェクト＝名前＋リポジトリのリスト＋基準フォルダ（任意、DEC-35。作成・リポジトリの変更は project_repos.rs）。
-//! 登録解除で作業ファイルを消さない。
+//! アーカイブで作業ファイルを消さない（以前の「登録解除」。列は unregistered_at のまま。DEC-199）。
 
 use super::{Core, query_json, query_one_json};
 use crate::domain::task_launch::{self, TaskLaunch};
@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 use yoke_i18n::tr;
 
-const PROJECT_COLS: &str = "p.id, p.canonical_path, p.git_root, p.display_name, p.timezone, p.tags_json, p.default_adapter, p.default_profile_id, p.revision, p.unregistered_at, p.created_at, p.updated_at, p.kind, p.home_unit_id";
+const PROJECT_COLS: &str = "p.id, p.canonical_path, p.git_root, p.display_name, p.timezone, p.tags_json, p.default_adapter, p.default_profile_id, p.revision, p.unregistered_at AS archived_at, p.created_at, p.updated_at, p.kind, p.home_unit_id";
 
 impl Core {
     pub fn project_get(&self, id: &str) -> Result<Value> {
@@ -76,7 +76,7 @@ impl Core {
         );
     }
 
-    pub fn project_list(&self, include_unregistered: bool) -> Result<Vec<Value>> {
+    pub fn project_list(&self, include_archived: bool) -> Result<Vec<Value>> {
         let mut list = self.db.with(|c| {
             query_json(
                 c,
@@ -88,7 +88,7 @@ impl Core {
                            WHERE t.project_id=p.id AND r.process_state IN ('starting','running','stopping')) AS live_runs
                      FROM projects p WHERE (?1 OR p.unregistered_at IS NULL) AND p.kind='normal' ORDER BY p.display_name COLLATE NOCASE"
                 ),
-                [include_unregistered],
+                [include_archived],
             )
         })?;
         for p in list.iter_mut() {
@@ -171,8 +171,9 @@ impl Core {
         self.project_get(id)
     }
 
-    /// 登録解除。作業ファイル・Gitには一切触れない。稼働中のrunがあれば拒否する。
-    pub fn project_unregister(&self, id: &str) -> Result<Value> {
+    /// アーカイブ（DEC-199）。一覧・起動・ファイルの対象から外すだけで、作業ファイル・Git・タスクの履歴には触れない。
+    /// 稼働中のrunがあれば拒否する。
+    pub fn project_archive(&self, id: &str) -> Result<Value> {
         let live: i64 = self.db.with(|c| {
             Ok(c.query_row(
                 "SELECT count(*) FROM runs r JOIN sessions s ON s.id=r.session_id JOIN tasks t ON t.id=s.task_id WHERE t.project_id=?1 AND r.process_state IN ('starting','running','stopping')",
@@ -182,12 +183,12 @@ impl Core {
         })?;
         if live > 0 {
             return Err(AppError::conflict(tr!(
-                "稼働中のセッションがあるため登録解除できません。先に停止してください",
-                "Can't unregister while a session is running. Stop it first"
+                "稼働中のセッションがあるためアーカイブできません。先に停止してください",
+                "Can't archive while a session is running. Stop it first"
             )));
         }
         let now = now_str();
-        let n = self.db.with(|c| Ok(c.execute("UPDATE projects SET unregistered_at=?2, updated_at=?2, revision=revision+1 WHERE id=?1", params![id, now])?))?;
+        let n = self.db.with(|c| Ok(c.execute("UPDATE projects SET unregistered_at=?2, updated_at=?2, revision=revision+1 WHERE id=?1 AND kind='normal'", params![id, now])?))?;
         if n == 0 {
             return Err(AppError::not_found(tr!(
                 "プロジェクトが見つかりません",
@@ -195,7 +196,17 @@ impl Core {
             )));
         }
         self.emit("projects", Some(id));
-        Ok(json!({ "id": id, "unregistered": true, "filesTouched": false }))
+        Ok(json!({ "id": id, "archived": true, "filesTouched": false }))
+    }
+
+    /// アーカイブから戻す（DEC-199）。戻したプロジェクトを返す。アーカイブしていなければそのまま返す。
+    pub fn project_restore(&self, id: &str) -> Result<Value> {
+        let now = now_str();
+        let n = self.db.with(|c| Ok(c.execute("UPDATE projects SET unregistered_at=NULL, updated_at=?2, revision=revision+1 WHERE id=?1 AND kind='normal' AND unregistered_at IS NOT NULL", params![id, now])?))?;
+        if n > 0 {
+            self.emit("projects", Some(id));
+        }
+        self.project_get(id)
     }
 
     // ---- tasks ----

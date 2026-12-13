@@ -456,10 +456,11 @@ command!(project_add_repos(id: String, pick_id: String, repos: Vec<String>) |cor
 command!(project_add_detected(id: String, repos: Vec<String>) |core| core.project_add_detected(&id, &repos));
 command!(project_remove_repo(id: String, repo: String) |core| core.project_remove_repo(&id, &repo));
 command!(project_set_base(id: String, pick_id: Option<String>) |core| core.project_set_base(&id, pick_id.as_deref()));
-command!(project_list(include_unregistered: Option<bool>) |core| core.project_list(include_unregistered.unwrap_or(false)));
+command!(project_list(include_archived: Option<bool>) |core| core.project_list(include_archived.unwrap_or(false)));
 command!(project_get(id: String) |core| core.project_get(&id));
 command!(project_update(id: String, expected_revision: i64, patch: Value) |core| core.project_update(&id, expected_revision, &patch));
-command!(project_unregister(id: String) |core| core.project_unregister(&id));
+command!(project_archive(id: String) |core| core.project_archive(&id));
+command!(project_restore(id: String) |core| core.project_restore(&id));
 command!(project_reveal(id: String) |core| {
     let path = core.project_folder(&id)?;
     if !path.is_dir() {
@@ -1240,7 +1241,8 @@ pub fn run() {
             project_list,
             project_get,
             project_update,
-            project_unregister,
+            project_archive,
+            project_restore,
             project_reveal,
             external_apps,
             open_in_app,
