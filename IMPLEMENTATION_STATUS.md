@@ -1439,3 +1439,13 @@ memo.md と添付画像の指摘。検証対象のプロジェクト を読み�
 - [x] docs/components/01-app-shell.md・docs/22-usage.md を合わせた
 - [x] 確認：`npm run check`
 - [ ] 未確認：GUI での表示
+
+## アシスタントのペンギン（2026-12-13、DEC-200）
+
+ユーザーの依頼：アシスタントにも Claude のようにペンギンがいるようにする。
+
+- [x] `mascot.ts` にソリなしの1羽のコマ（`buddyFrames`：あいさつ・考え中・待ち・応答終了・状態不明・稼働なし）を足し、`Penguin.tsx` に `AssistantPenguin` を足した（描画は左上と共通の `Sprite`）
+- [x] 起動前は入力欄の上で手を振るペンギンと「何をしましょうか？」。起動中は見出しに、アシスタントの run の状態で動くペンギン
+- [x] docs/components/13-assistant.md・docs/13 を合わせた
+- [x] 確認：`npm run check`
+- [ ] 未確認：アプリ本体（WKWebView）での表示と各配色での見え方

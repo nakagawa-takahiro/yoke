@@ -1,15 +1,15 @@
-// サイドメニュー左上のペンギン（DEC-116）。稼働中のセッション全体の状態を、動きで見せる飾り。
+// サイドメニュー左上のペンギン（DEC-116）と、アシスタントのペンギン（DEC-200）。稼働中のセッション全体の状態を、動きで見せる飾り。
 // 件数・状態の文字はステータスラインとセッションの一覧にあるので、これだけに頼らせない。
 import { useEffect, useMemo, useState } from "react";
 import { call } from "../shared/ipc";
 import { useQuery } from "../shared/useQuery";
 import { labels, tr } from "../shared/i18n";
-import { type Dot, MASCOT_COLS, MASCOT_ROWS, type MascotFrame, type MascotRun, type MascotState, mascotFrames, mascotState } from "./mascot";
+import { BUDDY_COLS, BUDDY_ROWS, type BuddyState, type Dot, MASCOT_COLS, MASCOT_ROWS, type MascotFrame, type MascotRun, type MascotState, buddyFrames, mascotFrames, mascotState } from "./mascot";
 
 /** 1ドットの大きさ(px)。2pxだと頭がヘッダー上端に付くので1.5px（Retinaなら3物理px） */
 const DOT_PX = 1.5;
 
-const LABEL: Record<MascotState, string> = labels(() => ({
+const MASCOT_LABEL: Record<MascotState, string> = labels(() => ({
   working: tr("作業中", "Working"),
   waiting: tr("承認・入力待ち", "Needs approval or input"),
   finished: tr("応答終了", "Response finished"),
@@ -72,13 +72,24 @@ export function Penguin() {
 
 function PenguinView({ state, running }: { state: MascotState; running: number }) {
   const frames = useMemo(() => mascotFrames(state, running), [state, running]);
+  const label = running > 0 ? tr(`${MASCOT_LABEL[state]}（稼働 ${running}）`, `${MASCOT_LABEL[state]} (${running} running)`) : MASCOT_LABEL[state];
+  return <Sprite className="mascot" frames={frames} cols={MASCOT_COLS} rows={MASCOT_ROWS} dot={DOT_PX} label={label} />;
+}
+
+/** アシスタントのペンギン（DEC-200）。アシスタントの run 1つの状態を見せる。label が null なら飾り（読み上げない） */
+export function AssistantPenguin({ state, dot, label, className }: { state: BuddyState; dot: number; label: string | null; className?: string }) {
+  const frames = useMemo(() => buddyFrames(state), [state]);
+  return <Sprite className={className ?? "ast-penguin"} frames={frames} cols={BUDDY_COLS} rows={BUDDY_ROWS} dot={dot} label={label} />;
+}
+
+function Sprite({ className, frames, cols, rows, dot, label }: { className: string; frames: MascotFrame[]; cols: number; rows: number; dot: number; label: string | null }) {
   const { paths } = useFrame(frames);
-  const label = running > 0 ? tr(`${LABEL[state]}（稼働 ${running}）`, `${LABEL[state]} (${running} running)`) : LABEL[state];
+  const a11y = label === null ? { "aria-hidden": true as const } : { role: "img", "aria-label": label, title: label };
   return (
-    <span className="mascot" role="img" aria-label={label} title={label}>
-      <svg width={MASCOT_COLS * DOT_PX} height={MASCOT_ROWS * DOT_PX} viewBox={`0 0 ${MASCOT_COLS} ${MASCOT_ROWS}`} shapeRendering="crispEdges" aria-hidden="true">
-        {paths.map(([dot, d]) => (
-          <path key={dot} d={d} fill={FILL[dot]} />
+    <span className={className} {...a11y}>
+      <svg width={cols * dot} height={rows * dot} viewBox={`0 0 ${cols} ${rows}`} shapeRendering="crispEdges" aria-hidden="true">
+        {paths.map(([d, path]) => (
+          <path key={d} d={path} fill={FILL[d]} />
         ))}
       </svg>
     </span>

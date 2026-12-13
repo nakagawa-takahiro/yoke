@@ -22,6 +22,8 @@ import { TerminalView } from "../terminal/TerminalView";
 import { useWorkspace } from "../workspace/store";
 import * as WL from "../workspace/layout";
 import { ASSISTANT_DEFAULT, useAssistant } from "./store";
+import { AssistantPenguin } from "../../app/Penguin";
+import { mascotState } from "../../app/mascot";
 import { MODEL_ALIASES, PROPOSAL_STATUS, applyLabel, contextLine, contextTargets, insertAsk, launchPlace, newNotes, splitProposals, validModel, type CtxNames, type CtxTarget } from "./context";
 
 const LIVE = ["starting", "running", "stopping"];
@@ -212,6 +214,8 @@ export function AssistantPanel() {
   const shownInWorkspace = !!run && WL.allRunIds(ws).includes(run.runId);
   const approvals = (att.data ?? []).filter((a) => a.runId === run?.runId && (a.kind === "approval" || a.kind === "input"));
   const act = run ? effectiveActivity(run.processState, run.activityState) : null;
+  // ヘッダーのペンギン（DEC-200）：動いている間だけ、この run の状態で動く。状態の決め方は左上のペンギンと同じ
+  const penguin = live ? mascotState([{ adapter: "assistant", processState: run.processState, activityState: run.activityState, openApprovals: approvals.length }]).state : null;
 
   // 依頼が来たらチャットを見せる（入力欄に入る。DEC-79）
   useEffect(() => {
@@ -273,6 +277,7 @@ export function AssistantPanel() {
     <aside className="ast" aria-label={tr("アシスタント", "Assistant")}>
       <PanelResizer />
       <div className="ast-head">
+        {penguin && <AssistantPenguin state={penguin} dot={1.5} label={null} />}
         <span className="ast-title">
           {tr(<>{s?.agent?.icon ? `${s.agent.icon} ` : ""}アシスタント</>, <>{s?.agent?.icon ? `${s.agent.icon} ` : ""}Assistant</>)}
         </span>
@@ -346,6 +351,10 @@ export function AssistantPanel() {
           <div className="ast-empty">
             {s.available ? (
               <>
+                <div className="ast-hello">
+                  <AssistantPenguin state="hello" dot={4} label={null} className="ast-hello-penguin" />
+                  <div className="ast-hello-text">{tr("何をしましょうか？", "What can I help with?")}</div>
+                </div>
                 <StartComposer top={chip} prefix={prefix} resumable={!!s.resumeSessionId} onSend={startWith} onResume={() => start(true)} />
               </>
             ) : (

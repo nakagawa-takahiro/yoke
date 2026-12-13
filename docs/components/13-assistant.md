@@ -9,20 +9,20 @@
 | 入口 | ⇧⌘I・ステータスラインの「アシスタント」・コマンドの「表示: アシスタント」。ほかの画面の「アシスタント」「メモリに残す」ボタン（入力欄に依頼を入れる） |
 | データ | `assistant_state`・`assistant_start`・`attention_list`・`conversation_read`・`session_stop`・`settings_update`（`assistantModel`）・`proposal_list`・`proposal_edit`・`proposal_apply`・`proposal_apply_memory`・`proposal_reject`・`proposal_handoff`・`profile_list` |
 | 参考画面 | [撮影時点を明記したデモ](../screenshots/README.md)。現行の要素・操作・状態は本書の表を正本とする |
-| 要件 | docs/16。DEC-67・80・84・89・93・160 |
+| 要件 | docs/16。DEC-67・80・84・89・93・160・200 |
 
 ## 領域の並び
 
 ```text
 アシスタント
-├ 見出し asst.head            … 名前・状態・隠す
+├ 見出し asst.head            … ペンギン・名前・状態・隠す
 ├ 操作の行 asst.bar           … モデル・エージェントの設定・チャット/端末・停止
 ├ 操作できない帯 asst.no-control
 ├ 渡しそびれた依頼 asst.pending
 ├ 変更案 asst.proposals
 │ └ 変更案のカード asst.proposal
 ├ 本体
-│ ├ 起動前の入力欄 asst.start   … 対象のチップ・頼むこと・送信・再開
+│ ├ 起動前の入力欄 asst.start   … ペンギン・対象のチップ・頼むこと・送信・再開
 │ ├ チャット（06-session.md の pane.chat・pane.composer と同じ部品）
 │ └ 「ワークスペースで表示中」
 └ 幅の境界 asst.resizer
@@ -38,6 +38,7 @@
 
 | ID | 呼び名 | 種類 | 操作 → 結果 | 出る条件・状態 |
 | --- | --- | --- | --- | --- |
+| `asst.head.penguin` | ペンギン | 表示 | — | 起動中だけ。アシスタントの run の状態で動く（作業中・承認・入力待ち・応答終了・状態不明）。読み上げない飾り。視差効果を減らす設定では動かさない（DEC-200） |
 | `asst.head.title` | 「アシスタント」（エージェントのアイコン付き） | 表示 | — | |
 | `asst.head.state` | 状態の点・状態 | 表示 | — | 待ちがあれば「承認待ち」 |
 | `asst.head.hide` | アシスタントを隠す | ボタン | 押す・⇧⌘I → 隠す | |
@@ -59,11 +60,12 @@
 
 | 項目 | 内容 |
 | --- | --- |
-| コード | `AssistantPanel.tsx` › `StartComposer`・`ContextChip` |
+| コード | `AssistantPanel.tsx` › `StartComposer`・`ContextChip`。ペンギンは `app/Penguin.tsx` › `AssistantPenguin`（絵は `app/mascot.ts` › `buddyFrames`） |
 | 状態 | 送ると Claude Code を起動し、CLI の利用枠を使う。会話が始まらなかったら、依頼を入力欄に戻す |
 
 | ID | 呼び名 | 種類 | 操作 → 結果 | 出る条件・状態 |
 | --- | --- | --- | --- | --- |
+| `asst.start.penguin` | 手を振るペンギン・「何をしましょうか？」 | 表示 | — | 起動前で、起動できるとき。読み上げない飾り（DEC-200） |
 | `asst.start.context-add` | 「＋ 対象」 | ボタン | 押す → 今見ている対象（差分・ファイル・タスクなど）を送信時に添える | 添えていないとき |
 | `asst.start.context` | 「対象」・依頼の対象の選択・外す | 選択・ボタン | 選ぶ → 添える対象を変える。× → 添えない | 添えているとき。画面の名前と対象を1行で |
 | `asst.start.input` | 「頼むこと」 | 入力欄 | Enter → 送信（起動する） | |

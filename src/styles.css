@@ -5063,6 +5063,28 @@ button.seg-item:focus-visible {
 .ast-title {
   font-weight: 600;
 }
+/* アシスタントのペンギン（DEC-200）。ヘッダーでは左上のペンギンと同じ1ドット＝1.5px。状態は隣の文字でも出す */
+.ast-penguin {
+  flex-shrink: 0;
+  line-height: 0;
+  margin-right: -2px;
+}
+/* 起動前：入力欄の上で手を振る（1ドット＝4px） */
+.ast-hello {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 0 4px;
+}
+.ast-hello-penguin {
+  line-height: 0;
+}
+.ast-hello-text {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-2);
+}
 .ast-state {
   font-size: 11.5px;
   color: var(--text-2);
