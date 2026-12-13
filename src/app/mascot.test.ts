@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MASCOT_COLS, MASCOT_ROWS, type Dot, type MascotFrame, type MascotRun, type MascotState, mascotFrames, mascotState } from "./mascot";
+import { BUDDY_COLS, BUDDY_ROWS, type BuddyState, buddyFrames, MASCOT_COLS, MASCOT_ROWS, type Dot, type MascotFrame, type MascotRun, type MascotState, mascotFrames, mascotState } from "./mascot";
 
 const run = (activityState: string, over: Partial<MascotRun> = {}): MascotRun => ({ adapter: "claude_code", processState: "running", activityState, openApprovals: 0, ...over });
 
@@ -71,5 +71,37 @@ describe("左上のペンギンのコマ", () => {
     const fs = mascotFrames("working", 1);
     expect(fs.length % 2).toBe(0);
     expect(fs[0].paths).not.toEqual(fs[1].paths);
+  });
+});
+
+describe("アシスタントのペンギンのコマ（DEC-200）", () => {
+  const STATES: BuddyState[] = ["hello", "working", "waiting", "finished", "unknown", "idle"];
+
+  it("どのコマも枠からはみ出さず、時間を持つ。ソリと荷物は描かない", () => {
+    for (const s of STATES) {
+      const fs = buddyFrames(s);
+      expect(fs.length).toBeGreaterThan(1);
+      for (const f of fs) {
+        expect(f.ms).toBeGreaterThan(0);
+        for (const ch of ["w", "d", "L", "l", "g"] as Dot[]) expect(dots(f, ch)).toBe(0);
+        for (const [, d] of f.paths) {
+          for (const m of d.matchAll(/M(\d+) (\d+)h(\d+)/g)) {
+            expect(Number(m[1]) + Number(m[3])).toBeLessThanOrEqual(BUDDY_COLS);
+            expect(Number(m[2])).toBeLessThan(BUDDY_ROWS);
+          }
+        }
+      }
+    }
+  });
+
+  it("先頭のコマだけで状態が分かる（動きを減らす設定で使う）", () => {
+    const first = (s: BuddyState) => buddyFrames(s)[0];
+    expect(dots(first("waiting"), "O")).toBeGreaterThan(0);
+    expect(dots(first("working"), "I")).toBe(3);
+    expect(dots(first("finished"), "I")).toBeGreaterThan(3);
+    expect(dots(first("unknown"), "Q")).toBeGreaterThan(0);
+    expect(dots(first("idle"), "Q")).toBeGreaterThan(0);
+    for (const s of ["hello", "working", "finished", "unknown", "idle"] as const) expect(dots(first(s), "O")).toBe(0);
+    expect(new Set(STATES.map((s) => JSON.stringify(first(s).paths))).size).toBe(STATES.length);
   });
 });
