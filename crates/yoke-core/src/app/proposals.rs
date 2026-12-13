@@ -310,7 +310,7 @@ impl Core {
     fn work_preview(&self, payload: &Value) -> Result<Value> {
         let project_id = req_field(payload, "projectId", tr!("プロジェクト", "the project"))?;
         let project = self.project_get(project_id)?;
-        if project["unregisteredAt"].is_string() || project["kind"] != "normal" {
+        if project["archivedAt"].is_string() || project["kind"] != "normal" {
             return Err(AppError::validation(tr!(
                 "このプロジェクトには作業を作れません",
                 "Work can't be created in this project"
@@ -810,7 +810,7 @@ impl Core {
     fn memory_preview(&self, payload: &Value) -> Result<Value> {
         let project_id = req_field(payload, "projectId", tr!("プロジェクト", "the project"))?;
         let project = self.project_get(project_id)?;
-        if project["unregisteredAt"].is_string() || project["kind"] != "normal" {
+        if project["archivedAt"].is_string() || project["kind"] != "normal" {
             return Err(AppError::validation(tr!(
                 "このプロジェクトにはメモリを作れません",
                 "Memories can't be created in this project"

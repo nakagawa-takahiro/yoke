@@ -585,7 +585,7 @@ function PanePicker({ ctx, tabRuns }: { ctx: PaneCtx; tabRuns: any[] }) {
       out.push({ target: `run:${r.runId}`, label: `${r.projectName}${r.branch ? ` · ${r.branch}` : ""}`, sub: tr(`「${sessionName(r)}」の作業フォルダ`, `Working folder of “${sessionName(r)}”`), projectId: r.projectId });
     }
     for (const p of projects.data ?? []) {
-      if (p.unregisteredAt) continue;
+      if (p.archivedAt) continue;
       out.push({ target: `project:${p.id}`, label: p.displayName, sub: tr("プロジェクトのフォルダ", "Project folder"), projectId: p.id });
     }
     return out.slice(0, 10);
@@ -596,11 +596,11 @@ function PanePicker({ ctx, tabRuns }: { ctx: PaneCtx; tabRuns: any[] }) {
   const taskItems = (tasks.data ?? []).filter((t) => matches(`${t.title} ${t.projectName}`)).slice(0, 12);
   const reviewItems: L.ViewRef[] = [
     ...tabRuns.map((r): L.ViewRef => ({ type: "changes", target: `run:${r.runId}`, label: r.taskTitle, projectId: r.projectId, projectName: r.projectName })),
-    ...(projects.data ?? []).filter((p) => (p.repos ?? []).length > 0 && !p.unregisteredAt).map((p): L.ViewRef => ({ type: "changes", target: `project:${p.id}`, label: p.displayName, projectId: p.id, projectName: p.displayName })),
+    ...(projects.data ?? []).filter((p) => (p.repos ?? []).length > 0 && !p.archivedAt).map((p): L.ViewRef => ({ type: "changes", target: `project:${p.id}`, label: p.displayName, projectId: p.id, projectName: p.displayName })),
   ].filter((v) => matches(`${v.label} ${v.projectName}`)).slice(0, 12);
   // ページ（DEC-127）：画面の一覧と、各プロジェクトの画面
   const pageItems: L.ViewRef[] = (projects.data ?? [])
-    .filter((p) => !p.unregisteredAt)
+    .filter((p) => !p.archivedAt)
     .map((p) => L.pageView("project", p.id, p.displayName, p.id, p.displayName))
     .filter((v) => v.type === "page" && matches(`${L.pageTitle(v)} ${v.projectName} ${L.PAGE_LABEL[v.screen]}`))
     .slice(0, 12);

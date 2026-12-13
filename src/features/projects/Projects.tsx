@@ -21,11 +21,12 @@ import { OpenInMenu } from "../workspace/PaneTools";
 import { ViewOpenMenu } from "../workspace/ViewOpenMenu";
 import { plural, tr } from "../../shared/i18n";
 import { ContextPanel } from "../context/ContextPanel";
+import { toastError } from "../../shared/notify";
 
 export function Projects() {
   const navigate = useUi((s) => s.navigate);
-  const [showUnreg, setShowUnreg] = useState(false);
-  const q = useQuery(["projects", "tasks", "runs"], () => call<any[]>("project_list", { includeUnregistered: showUnreg }), [showUnreg]);
+  const [showArchived, setShowArchived] = useState(false);
+  const q = useQuery(["projects", "tasks", "runs"], () => call<any[]>("project_list", { includeArchived: showArchived }), [showArchived]);
   const [creatingProject, setCreatingProject] = useState(false);
   const register = () => setCreatingProject(true);
   return (
@@ -33,7 +34,7 @@ export function Projects() {
       <PageHead>
         <h1 className="sr-only">{tr("プロジェクト", "Projects")}</h1>
         <label className="toggle small">
-          <input type="checkbox" checked={showUnreg} onChange={(e) => setShowUnreg(e.target.checked)} /> {tr("登録解除済み", "Unregistered")}
+          <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> {tr("アーカイブ済み", "Archived")}
         </label>
         <Button variant="primary" icon="plus" onClick={register}>
           {tr("作成", "Create")}
@@ -64,7 +65,7 @@ export function Projects() {
               {q.data.map((p) => (
                 <tr key={p.id} className="click" onClick={() => navigate({ screen: "project", id: p.id })}>
                   <td>
-                    <b>{p.displayName}</b> {p.unregisteredAt && <Pill>{tr("登録解除済み", "Unregistered")}</Pill>} {!p.exists && <Pill tone="red">{tr("フォルダなし", "Folder missing")}</Pill>}
+                    <b>{p.displayName}</b> {p.archivedAt && <Pill>{tr("アーカイブ済み", "Archived")}</Pill>} {!p.exists && <Pill tone="red">{tr("フォルダなし", "Folder missing")}</Pill>}
                     <div className="row row-wrap">
                       {(p.tags ?? []).map((t: string) => (
                         <Pill key={t}>{t}</Pill>
@@ -146,12 +147,19 @@ export function ProjectDetail({ id }: { id: string }) {
         <Button
           variant="primary"
           onClick={newTask}
+          disabled={!!proj.archivedAt}
           title={tr("新しい作業 (⌘N)", "New work (⌘N)")}
         >
           {tr("新しい作業", "New work")}
         </Button>
       </PageHead>
-      {tab !== "editor" && !home && repos.length > 0 && proj.kind === "normal" && (
+      {proj.archivedAt && (
+        <div className="notice small row row-wrap" style={{ marginBottom: 8 }}>
+          <span className="grow">{tr("アーカイブしたプロジェクトです。戻すまで、起動・新しい作業・ファイルは使えません。フォルダ・Git・タスクの履歴は残っています", "This project is archived. Until you restore it, starting sessions, new work, and files are unavailable. The folder, Git data, and task history are kept")}</span>
+          <RestoreProject id={proj.id} size="sm" onRestored={p.reload} />
+        </div>
+      )}
+      {tab !== "editor" && !home && repos.length > 0 && proj.kind === "normal" && !proj.archivedAt && (
         <div className="notice notice-amber small row row-wrap" style={{ marginBottom: 8 }}>
           <span className="grow">
             {proj.unitCount > 0
@@ -195,7 +203,7 @@ export function ProjectDetail({ id }: { id: string }) {
               <label className="toggle small">
                 <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> {tr("アーカイブ済み", "Archived")}
               </label>
-              <Button size="sm" onClick={newTask}>
+              <Button size="sm" onClick={newTask} disabled={!!proj.archivedAt}>
                 {tr("新しい作業", "New work")}
               </Button>
             </>
@@ -255,7 +263,7 @@ function ProjectSettings({ proj, onSaved }: { proj: any; onSaved: () => void }) 
   const [adapter, setAdapter] = useState(proj.defaultAdapter ?? "");
   const [profileId, setProfileId] = useState(proj.defaultProfileId ?? "");
   const profiles = useQuery(["profiles"], () => call<any[]>("profile_list"), []);
-  const [confirmUnreg, setConfirmUnreg] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
   return (
     <Card title={tr("基本", "Basics")}>
       <Field label={tr("表示名", "Display name")}>
@@ -302,45 +310,75 @@ function ProjectSettings({ proj, onSaved }: { proj: any; onSaved: () => void }) 
           {tr("保存", "Save")}
         </Button>
         <div className="spacer" />
-        <Button variant="danger" onClick={() => setConfirmUnreg(true)}>
-          {tr("登録解除", "Unregister")}
-        </Button>
+        {proj.archivedAt ? (
+          <RestoreProject id={proj.id} onRestored={onSaved} />
+        ) : (
+          <Button variant="danger" onClick={() => setConfirmArchive(true)}>
+            {tr("アーカイブ", "Archive")}
+          </Button>
+        )}
       </div>
-      {confirmUnreg && (
+      {confirmArchive && (
         <Modal
-          title={tr("登録を解除しますか？", "Unregister this project?")}
-          onClose={() => setConfirmUnreg(false)}
+          title={tr("アーカイブしますか？", "Archive this project?")}
+          onClose={() => setConfirmArchive(false)}
           footer={
             <>
-              <Button onClick={() => setConfirmUnreg(false)}>{tr("キャンセル", "Cancel")}</Button>
+              <Button onClick={() => setConfirmArchive(false)}>{tr("キャンセル", "Cancel")}</Button>
               <Button
                 variant="danger"
                 onClick={async () => {
                   try {
-                    // ワークスペースにないエディタは、登録を解除すると見えなくなるので先に終える
+                    // ワークスペースにないエディタは、アーカイブすると見えなくなるので先に終える
                     const ws = useWorkspace.getState().ws;
                     const own = (await call<EditorInfo[]>("shell_list", { ids: null })).filter((s) => isProjectEditor(s, proj.id) && !locateShell(ws, s.id));
                     if (own.some((s) => s.live && s.busy)) {
-                      toast("error", tr("「エディタ」タブに未保存の編集があります。保存するか終了してから解除してください", "The Editor tab has unsaved changes. Save or quit it before unregistering"));
+                      toast("error", tr("「エディタ」タブに未保存の編集があります。保存するか終了してからアーカイブしてください", "The Editor tab has unsaved changes. Save or quit it before archiving"));
                       return;
                     }
-                    await call("project_unregister", { id: proj.id });
+                    await call("project_archive", { id: proj.id });
                     own.forEach((s) => discardShell(s.id));
-                    toast("success", tr("登録を解除しました（フォルダは変更していません）", "Unregistered (the folder is unchanged)"));
+                    toast("success", tr("アーカイブしました（フォルダは変更していません）。プロジェクトの一覧の「アーカイブ済み」から戻せます", "Archived (the folder is unchanged). You can restore it from Archived in the project list"));
                     navigate({ screen: "projects" });
                   } catch (e) {
                     toast("error", errorMessage(e));
                   }
                 }}
               >
-                {tr("登録解除", "Unregister")}
+                {tr("アーカイブ", "Archive")}
               </Button>
             </>
           }
         >
-          <p>{tr("フォルダ・ファイル・Git・タスクの履歴は残ります。", "The folder, files, Git data, and task history are kept.")}</p>
+          <p>{tr("一覧・起動・ファイルの対象から外します。フォルダ・ファイル・Git・タスクの履歴は残り、あとで戻せます。", "It's removed from lists, sessions, and files. The folder, files, Git data, and task history are kept, and you can restore it later.")}</p>
         </Modal>
       )}
     </Card>
+  );
+}
+
+/** アーカイブしたプロジェクトを戻す（DEC-199） */
+function RestoreProject({ id, size, onRestored }: { id: string; size?: "sm"; onRestored: () => void }) {
+  const toast = useUi((s) => s.toast);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button
+      size={size}
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          await call("project_restore", { id });
+          toast("success", tr("プロジェクトを戻しました", "Project restored"));
+          onRestored();
+        } catch (e) {
+          toastError(e);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {tr("戻す", "Restore")}
+    </Button>
   );
 }

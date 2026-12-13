@@ -1179,7 +1179,7 @@ fn backup_restore_keeps_external_originals() {
 }
 
 #[test]
-fn unregister_keeps_files_and_profile_snapshot_is_immutable() {
+fn archive_keeps_files_restores_and_profile_snapshot_is_immutable() {
     let tmp = tempfile::tempdir().unwrap();
     let (c, _) = core(&tmp.path().join("data"));
     let repo = repo(tmp.path());
@@ -1236,15 +1236,37 @@ fn unregister_keeps_files_and_profile_snapshot_is_immutable() {
     let s = c.session_get(l["sessionId"].as_str().unwrap()).unwrap();
     assert_eq!(s["profileSnapshot"]["config"]["model"], "model-a");
     assert_eq!(s["profileSnapshot"]["profileRevision"], 1);
-    // 稼働中は登録解除できない。停止後の登録解除で作業ファイルは残る（AC-03）
-    assert!(c.project_unregister(&pid).is_err());
+    // 稼働中はアーカイブできない。停止後のアーカイブで作業ファイルは残る（AC-03・DEC-199）
+    assert!(c.project_archive(&pid).is_err());
     c.session_stop(&run, crate::adapters::pty::StopMode::Force)
         .unwrap();
     assert!(wait_until(10, || run_row(&c, &run)["processState"] == "exited"));
-    c.project_unregister(&pid).unwrap();
+    c.project_archive(&pid).unwrap();
     assert!(repo.join("README.md").exists() && repo.join(".git").exists());
     assert!(c.project_list(false).unwrap().is_empty());
-    // 再登録で戻る
+    let all = c.project_list(true).unwrap();
+    assert_eq!(all.len(), 1);
+    assert!(
+        all[0]["archivedAt"].is_string(),
+        "アーカイブ済みは archivedAt を持つ"
+    );
+    // アーカイブしたプロジェクトでは起動できない
+    assert!(
+        c.session_plan_launch(&json!({ "taskId": tid, "profileId": prof_id }))
+            .is_err()
+    );
+    // 画面の「戻す」で戻る。タスクの履歴も残っている
+    let back = c.project_restore(&pid).unwrap();
+    assert!(back["archivedAt"].is_null());
+    assert_eq!(c.project_list(false).unwrap().len(), 1);
+    assert_eq!(c.task_list(&json!({ "projectId": pid })).unwrap().len(), 1);
+    // 戻したものをもう一度戻しても変わらない
+    assert_eq!(
+        c.project_restore(&pid).unwrap()["revision"],
+        back["revision"]
+    );
+    // 同じフォルダの再登録でも戻る
+    c.project_archive(&pid).unwrap();
     assert_eq!(c.project_register(&repo).unwrap()["id"], pid.as_str());
     c.shutdown();
 }
@@ -2972,8 +2994,8 @@ fn project_files_show_places_and_list_folders_including_repos_outside_base() {
             .len(),
         2
     );
-    // 登録を解除したら開けない
-    c.project_unregister(&pid).unwrap();
+    // アーカイブしたら開けない
+    c.project_archive(&pid).unwrap();
     assert!(c.file_tree(&repo_t, None).is_err());
 }
 

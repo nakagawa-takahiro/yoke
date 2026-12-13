@@ -26,7 +26,8 @@ type CommandResult<T> =
 | project_plan | name, picks, basePickId?, request | 新しいプロジェクトの作業フォルダの計画。プロジェクトは unit_create で作業フォルダと同じトランザクションで作り、既定の作業フォルダにする |
 | project_set_home | id, unitId? | 既定の作業フォルダ（このプロジェクトの片付けていないものだけ。null で外す） |
 | project_add_repos / project_add_detected / project_remove_repo / project_set_base | id, pickId, repos / id, repos / id, repo / id, pickId? | リポジトリの追加・外す（ファイルは変更しない）、基準フォルダの変更・外す。リポジトリが1つになれば単一リポジトリの機能（git_root）を使う |
-| project_list | includeUnregistered? | Project[] |
+| project_list | includeArchived? | Project[]（`archivedAt`。省略時はアーカイブしていないものだけ） |
+| project_archive / project_restore | id / id | アーカイブ：一覧・起動・ファイル・作業フォルダの対象から外す（ファイル・Git・タスクの履歴は変えない）。稼働中のrunがあれば CONFLICT。`{id, archived: true, filesTouched: false}`。戻す：Project を返す（アーカイブしていなければそのまま）。同じ基準フォルダの再登録でも戻る（DEC-199。以前の project_unregister） |
 | task_create / task_update | projectId, title, objective? / id, expectedRevision, patch | Task（`archivedAt`・`launch`）。ステータスは廃止し、patch の status・pendingReason は VALIDATION（DEC-58）。`launch` は起動の設定 `{profileId?, model?, permissionMode?}`（空・null の項目は既定、patch の `launch: null` で既定に戻す。permissionMode は default・acceptEdits・plan・auto。DEC-138） |
 | task_set_favorite | id, on | Task。お気に入りの付け外し（DEC-139）。版（revision）は上げない。Task に `favoriteAt`、`session_list` の行に `taskFavoriteAt`、filter `favoriteOnly` でお気に入りのタスクのセッションだけ |
 | task_list | filter? | filter：projectId・archived（省略=アーカイブしていないもの／true=アーカイブ済み／"all"）・awaiting（true=確認待ち）・adapter（その CLI で起動したことのあるタスクだけ。DEC-194）。Task[]（アーカイブしていないものが先、更新の新しい順）。確認待ち＝セッションがあり、稼働中で作業しているrunがない |
