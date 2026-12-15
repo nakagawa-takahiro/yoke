@@ -1449,3 +1449,13 @@ memo.md と添付画像の指摘。検証対象のプロジェクト を読み�
 - [x] docs/components/13-assistant.md・docs/13 を合わせた
 - [x] 確認：`npm run check`
 - [ ] 未確認：アプリ本体（WKWebView）での表示と各配色での見え方
+
+## CSV ビューで選んだ行を色付けする（2026-12-15）
+
+ユーザーの要望：CSV ビューで、今選んでいる行をハイライトする。
+
+- [x] `CsvView` でセルを押したとき、その行の `tr` に `sel`（と `aria-selected`）を付け、`styles.css` で行全体を強調色で塗る。行番号のセルも色を変える。選んだセルの枠（`td.on`）はそのまま
+- [x] 「セルの内容を閉じる」で選択を外すと色も消える。並べ替え・絞り込みのあとも、同じデータの行を指したまま
+- [x] docs/components/07-viewers.md を合わせた
+- [x] 確認：`npm run check`・`npm run lint:rust`（Rust の結合テストは、Claude Code の中から実行すると `CLAUDE_CODE_ENABLE_TELEMETRY`・`CLAUDE_CODE_DISABLE_AUTO_MEMORY` を引き継いで落ちるため、外して実行）
+- [ ] 未確認：アプリ本体（WKWebView）での表示と各配色での見え方
