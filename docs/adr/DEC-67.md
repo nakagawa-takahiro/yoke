@@ -1,13 +1,16 @@
+---
+status: accepted
+date: 2026-11-28
+amended-by: [DEC-80, DEC-93]
+---
+
 # DEC-67：アシスタント（yoke を操作するAI）と変更案
 
-- ステータス：採用
-- 日付：2026-11-28
-
-## 背景
+## Context and Problem Statement
 
 memo＋ユーザー指示「タスク作成して起動するまでを効率化・自動化・メモリ等の管理」「その方針で計画を書いて、1から実装して」。
 
-## 決定
+## Decision Outcome
 
 memo「yoke上のスキルやルール、エージェントなどをメタ管理するエージェント。yoke上で右側にAI呼び出しパネルを作る？」。ユーザーの目的は ①タスクを作って起動するまでの効率化 ②自動化を組む ③メモリ・ルール・スキル・エージェントの管理。計画は `docs/16-assistant-plan.md`（段階1〜4）で、今回は段階1（①）。
 
@@ -31,10 +34,12 @@ memo「yoke上のスキルやルール、エージェントなどをメタ管理
 
 **制御ソケットを開けないとき**：パネルに注意を出す（GUI確認で、長いデータフォルダのパスがソケットのパスの上限を超えて開けなかった）
 
-## 確認
+### Confirmation
 
 Rust（yoke-core 217件PASS。追加：変更案の判定4件・作業フォルダ名1件、結合2件。`assistant_starts_in_hidden_project_with_model_and_cli_on_path`：内部プロジェクト・エージェントの自動作成と作り直し・`--model`・PATHの先頭のリンク・一覧に出ない・稼働中は作り直さない。`proposals_from_run_are_applied_or_rejected_on_screen_only`：実 yoke-cli で、不正な案・対象なし、runからの work の案→画面からの反映で作業フォルダ・タスク・run（親＝提案元、最初のメッセージ）、ソケットから反映できない、監査記録、`--mine`、版の競合と二重反映、launch の却下が wait に理由つきで返る、待機の時間切れ、画面で編集、10件の上限、期限切れ）、vitest 136件（追加6：文脈の1行・本文への添え方・モデル名・反映の文言・案の分け方）、clippy・fmt・tsc PASS。GUI実機（検証用ビルド＋一時HOME＋yoke-cliを呼ぶ偽CLI）：パネルの開閉（ボタン・⇧⌘I）、起動→端末→最初の入力でチャット表示、タスク画面での文脈の表示と送信（会話ログに1行が届く）、モデルの選択→前回の会話を再開（`--model opus --resume … --allowedTools Bash(yoke-cli:*)`）、runの中の yoke-cli から work の案→カード（リポジトリ・ブランチ・作業フォルダ・依頼文・利用枠）→「作成して開始」で作業フォルダ・タスク・run（親つき）→「セッションを開く」、launch の案を理由つきで却下、「画面で編集」で「新しい作業」に値が入る。
 
-## 未確認・制約
+## More Information
+
+### Unverified Points and Constraints
 
 実際の Claude Code がアシスタントとして yoke-cli を使いこなすこと（モデルを呼ぶため未実施）、実CLIでのフォルダの信頼の確認の後の動き、ダーク配色・背景透過での見た目、Codex でのアシスタント（未対応）

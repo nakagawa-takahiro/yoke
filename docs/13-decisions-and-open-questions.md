@@ -30,7 +30,12 @@
 
 ## 判断記録の書き方（ADR形式）
 
-実装時の判断は1件1ファイルで `docs/adr/DEC-xx.md` に書き、下の一覧に1行足す。番号は続き番号で、既存の番号は変えない（コード・ドキュメントから `DEC-xx` で参照しているため）。形式は [docs/adr/TEMPLATE.md](adr/TEMPLATE.md)（ステータス・日付・背景・決定・確認・未確認・制約）。前の判断の一部を変えるときは、新しい判断に「変更する判断」を書き、前の判断のステータスを「一部を DEC-xx で変更」にする。
+実装時の判断は1件1ファイルで `docs/adr/DEC-xx.md` に書き、下の一覧に1行足す。番号は続き番号で、既存の番号は変えない（コード・ドキュメントから `DEC-xx` で参照しているため）。形式は [MADR](https://adr.github.io/madr/) 4.0 に合わせた [docs/adr/TEMPLATE.md](adr/TEMPLATE.md)（[DEC-201](adr/DEC-201.md)）。見出しは英語、本文は日本語で書く。
+
+- **front matter**：`status`（proposed／accepted／rejected／deprecated／superseded by DEC-xx）と `date`（YYYY-MM-DD）は必須。任意で `amends`・`amended-by`・`related`（`[DEC-x, DEC-y]` の形）。
+- **見出し**：`Context and Problem Statement`（背景）と `Decision Outcome`（決定）は必須。任意で `Decision Drivers`・`Considered Options`・`Pros and Cons of the Options`・`More Information`。この順に並べる。検証は `Decision Outcome` の下の `### Confirmation`、確かめていないことは `More Information` の下の `### Unverified Points and Constraints`。
+- **前の判断の一部を変えるとき**：新しい判断の `amends` に前の番号を書き、前の判断の `amended-by` に新しい番号を足す（status は accepted のまま）。全体を置き換えるなら、前の判断を `superseded by DEC-xx` にする。
+- **検査**：`npm run check:docs` が、front matter・見出しの順・`amends` と `amended-by` の往復・下の一覧（1件1行、日付が一致）を確かめる。
 
 ## 実装時の判断記録（2026-11-25〜、一覧）
 
@@ -238,6 +243,7 @@
 | [DEC-198](adr/DEC-198.md) | 公開後は、書き出したソースから作った `nt-718/yoke` を正本にする。公開前の開発リポジトリは `yoke-private` に改名して非公開で残し、開いていたIssueは作り直して移す | 2026-12-13 |
 | [DEC-199](adr/DEC-199.md) | プロジェクトの「登録解除」を「アーカイブ」に改名し（IPC は `project_archive`・`archivedAt`・`includeArchived`。列は `unregistered_at` のまま）、`project_restore` と画面の「戻す」を足す（DEC-195 の一部を変更） | 2026-12-13 |
 | [DEC-200](adr/DEC-200.md) | アシスタントのパネルにもペンギン（ソリなしの1羽）を置く。起動前は入力欄の上で手を振り、起動中は見出しでアシスタントの run の状態で動く（DEC-116 の絵と状態の決め方を使う） | 2026-12-13 |
+| [DEC-201](adr/DEC-201.md) | 判断記録を MADR 4.0 の形（英語の見出し・front matter）にそろえ、形と前後の判断のつながり（amends・amended-by）・一覧との一致を check:docs で検査する | 2026-12-15 |
 
 ## 現在の制約と検証範囲
 

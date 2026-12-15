@@ -1,13 +1,16 @@
+---
+status: accepted
+date: 2026-11-28
+amended-by: [DEC-140]
+---
+
 # DEC-65：チャットの画像の入力
 
-- ステータス：採用（ファイルの添付を [DEC-140](DEC-140.md) で追加）
-- 日付：2026-11-28
-
-## 背景
+## Context and Problem Statement
 
 memo。
 
-## 決定
+## Decision Outcome
 
 memo「画像などの入力もできるようにしたい」。
 
@@ -21,10 +24,14 @@ memo「画像などの入力もできるようにしたい」。
 
 **チャットの表示**：会話ログのユーザーの発言の画像（Claudeの `image` ブロックのbase64、Codexの `input_image` の data URL）を項目に結び付け（ツールの結果の画像は対象外）、一覧には参照（番号・MIME・表示できるか）だけを入れる。本体は `conversation_image(runId, itemId, index)` で表示するときに取り出す。メモリには1枚12MB（base64）・会話あたり32MBまで置き、超えたら古いものから捨てて「画像」とだけ出す。表示はPNG・JPEG・GIF・WebPだけ。クリックで拡大
 
-## 確認
+### Confirmation
 
 実CLI（貼り付けのみ）、単体（Rust：形式の判定・ID・表示名・パスのエスケープと拒否・data URL・会話ログのClaude/Codexの画像と上限、TS 3：選別・base64・送信の可否）、結合テスト `chat_images_are_saved_and_pasted_as_paths_before_text`（データのフォルダ名に空白：保存と権限、画像以外・壊れたデータ・不正なID・コマンドとの同時送信・11枚の拒否、外した添付の削除、パス→本文→Enterが1行として届く、画像だけの送信、終了後の拒否、7日での片付け）、GUI実機（検証用ビルド＋偽CLI：会話ログの画像の縮小表示と拡大、「画像」ボタン→標準のファイル選択で空白入りの名前の画像→札の表示と保存→本文と送信で偽CLIにパス→本文が届き札が消える）。
 
-## 未確認・制約
+## More Information
+
+- ステータスの補足：採用（ファイルの添付を [DEC-140](DEC-140.md) で追加）
+
+### Unverified Points and Constraints
 
 実CLIへ送信して画像がモデルに届くこと（送信はモデルを呼ぶため、ユーザーの確認なしには行わない）、⌘Vの貼り付けとドロップのGUI操作（クリップボードを書き換える・Finderからのドラッグを操作できないため。経路は送信と同じ `session_attach_image`）、Codexの会話ログに画像が `input_image` の data URL で残ること（形式は推定）、ダーク配色

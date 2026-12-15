@@ -1,13 +1,16 @@
+---
+status: accepted
+date: 2026-11-26
+amended-by: [DEC-101, DEC-166, DEC-177]
+---
+
 # DEC-38：会話表示（チャット）
 
-- ステータス：採用（承認の操作は DEC-101 で変更）
-- 日付：2026-11-26
-
-## 背景
+## Context and Problem Statement
 
 ユーザー要望：Claude Codeの画面がCLIそのままでMarkdownが読みにくい。Cursorやデスクトップ版Codexのように出力したい。
 
-## 決定
+## Decision Outcome
 
 Claude Code・Codexのペインを、Cursor・Codexデスクトップのようなチャット形式で表示する（既定）。⌃`・ペイン上部の［チャット｜端末］で端末表示に切り替えられる（runごとにこの端末へ保存）。
 
@@ -19,6 +22,10 @@ Claude Code・Codexのペインを、Cursor・Codexデスクトップのよう�
 
 **デモ**：デモモードでは、実際のログと同じ形式で書いた架空の会話（demo_conversations/）をパーサーに通して表示する
 
-## 確認
+### Confirmation
 
 単体テスト（Claudeのテキスト・思考・ツール・結果と structuredPatch・メタ行/サブエージェント行の除外・/コマンド・中断・Codexのメッセージ/推論/shell/apply_patch/自動付与の入力の除外・UTF-8境界・追記途中の行）、実機の会話ログ（Claude 71MB：末尾から160項目を0.2秒、Codex .zst）の読込、IPCをモックしたヘッドレスChromeでの表示（単一・3分割）。実機のTauriでの入力送信（貼り付け＋Enter）は未確認。Codexは推定での特定のみ（rolloutに対応するPTYを確実に結び付ける公式の手段がないため）
+
+## More Information
+
+- ステータスの補足：採用（承認の操作は DEC-101 で変更）

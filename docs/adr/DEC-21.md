@@ -1,12 +1,14 @@
+---
+status: accepted
+date: 2026-11-25
+---
+
 # DEC-21：検証用
 
-- ステータス：採用
-- 日付：2026-11-25
-
-## 背景
+## Context and Problem Statement
 
 GUIの端末表示をアクセシビリティツリーで確認するため。アクセシビリティ向上も兼ねる
 
-## 決定
+## Decision Outcome
 
 環境変数 `YOKE_DATA_DIR` で保存先を切り替えられる（実データと分けたGUI検証用）。設定「端末の内容をスクリーンリーダーへ公開」を追加（xtermのscreenReaderMode）

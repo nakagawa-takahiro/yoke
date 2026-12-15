@@ -1,14 +1,17 @@
+---
+status: accepted
+date: 2026-11-29
+amends: [DEC-44, DEC-52]
+amended-by: [DEC-113]
+---
+
 # DEC-79：AI で作業を作る入口はアシスタント、ルール・スキル・メモリは1つの画面
 
-- ステータス：採用（メニュー名とタブは [DEC-113](DEC-113.md) で変更）
-- 日付：2026-11-29
-- 変更する判断：DEC-44（課題から作業を始める（AI）を廃止）、DEC-52（課題の詳細のボタン）の一部
-
-## 背景
+## Context and Problem Statement
 
 DEC-78 で残した2つの判断への回答：「AIで作業はアシスタントにします。メモリ、ルール、スキルを同じにし、エージェントは分けます」。
 
-## 決定
+## Decision Outcome
 
 **AI で作業を作る入口**：アシスタントの変更案（DEC-67）だけにする。
 - 「新しい作業」の「課題から（AI）」と、その処理（`ai_work_draft`・`ai_work_cancel`・`unit_attach_issue_docs`、`ai_print.rs`、`ai_draft.rs`、AIのモデルの設定欄）を削除した。`aiDraftModel` は、保存済みの値が残っていても設定の保存が「未知の設定」で失敗しないよう、キーだけ残す。
@@ -23,13 +26,18 @@ DEC-78 で残した2つの判断への回答：「AIで作業はアシスタン�
 - ナビが8項目になり、⌃⌘6 エージェント、⌃⌘7 自動化、⌃⌘8 設定になる（以前は1つずつ後ろ）。
 - 1つの一覧に混ぜることはしていない（データの種類と絞り込みが違うため）。
 
-## 確認
+### Confirmation
 
 - Rust 全テスト（yoke-core 219件）・fmt・clippy、`tsc`、vitest 154件、仕様パッケージ検証 PASS。追加：`issue_docs_are_written_to_unit_once_and_unreadable_issues_only_warn`、`issueAsk`・`workAsk`・`insertAsk`・`issueNewWork`。
 - 実機（検証用ビルド、AX の操作だけ。fixture CLI）：統合した画面とタブ、「アシスタントに頼む」→ 起動前・会話の前は帯に残る → 会話ログができると入力欄に入る。起動直後の読み込み中に入ってしまう不具合を見つけて直した。
 - DEC-78 で未確認だった起動ダイアログの作業場所の選択肢と、単一リポジトリで「＋ 新しい作業フォルダを作成」の画面が開くことを確認した（作成までは行っていない）。
 
-## 未確認・制約
+## More Information
+
+- ステータスの補足：採用（メニュー名とタブは [DEC-113](DEC-113.md) で変更）
+- 変更する判断：DEC-44（課題から作業を始める（AI）を廃止）、DEC-52（課題の詳細のボタン）の一部
+
+### Unverified Points and Constraints
 
 - 実際の Claude Code のアシスタントに頼んで変更案が出るまで（モデルの呼び出しが必要）。実際の gh・Backlog からの写しの取得。課題の画面の「アシスタントに頼む」の実機操作。
 - アシスタントは Claude Code だけ（docs/16）。「課題から（AI）」と違い、起動して会話する手間がある。

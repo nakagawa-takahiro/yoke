@@ -1449,3 +1449,14 @@ memo.md と添付画像の指摘。検証対象のプロジェクト を読み�
 - [x] docs/components/13-assistant.md・docs/13 を合わせた
 - [x] 確認：`npm run check`
 - [ ] 未確認：アプリ本体（WKWebView）での表示と各配色での見え方
+
+## 判断記録の MADR 化（2026-12-15、DEC-201）
+
+ユーザーの依頼：ADR（DEC）を MADR 式にし、見出しは英語に合わせる。
+
+- [x] DEC-01〜200 を MADR 4.0 の形（front matter・英語の見出し）へ一括変換。本文の行は変えていない
+- [x] 前の DEC の `amended-by` を補った（後継が書かれていなかった86組を含む）。DEC-102・DEC-103 は `superseded by DEC-104`
+- [x] docs/adr/TEMPLATE.md・docs/13 の書き方・docs/INDEX.md・CLAUDE.md・yoke-dec スキルを新しい形に合わせた
+- [x] `tools/lib/decisions.mjs` を check:docs に足した（front matter・見出しの順・amends の往復・一覧との一致）。回帰テストは tooling.test.mjs
+- [ ] 未実施：古い DEC の Considered Options・採用の理由・Consequences を補う（次の段階）
+- [ ] 未確認：アプリ内の Markdown 表示での front matter の見え方

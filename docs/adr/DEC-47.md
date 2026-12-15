@@ -1,13 +1,15 @@
+---
+status: accepted
+date: 2026-11-27
+---
+
 # DEC-47：画面の表記の見直し
 
-- ステータス：採用
-- 日付：2026-11-27
-
-## 背景
+## Context and Problem Statement
 
 ユーザー要望：画面の表記としておかしいものを調査して直す。サイドメニューの「画面」という見出しは一般的ではない。
 
-## 決定
+## Decision Outcome
 
 一般的な呼び方・日本語にそろえる。
 
@@ -23,6 +25,6 @@
 
 **変えないもの**：エージェントに渡すルールの本文・TASK.md・theme.json（secretaryとの互換のため「テーマ」のまま）、DBの列・IPCの名前（unit・worktree・run）、DEC-36の端末風の飾り（`#` の見出し・`[ラベル]`・`git:(branch)`・NORMAL等の表示）、CLI診断の技術用語（hooks・status line・OTel）
 
-## 確認
+### Confirmation
 
 検証用ビルドで全画面（実データ・デモ）の表示文言をアクセシビリティAPIで取得して洗い出し、修正後にvitest（依頼文の1行化・シグナル・取得元の表示）・Rust全テスト・GUIのスクリーンショットで確認

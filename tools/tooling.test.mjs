@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { anchors, validateMarkdown } from "./check-markdown.mjs";
 import { extractCommands } from "./lib/doc-model.mjs";
+import { validateDecisions } from "./lib/decisions.mjs";
 import { developmentEnv } from "../scripts/dev.mjs";
 import { inspectPublicSource, isExcluded, isForbidden, sourceFiles } from "./lib/public-source.mjs";
 
@@ -40,6 +41,29 @@ test("links check reference-style URLs, missing headings, paths, and source line
     assert.ok(result.failures.some((s) => s.includes("heading does not exist")));
     assert.ok(result.failures.some((s) => s.includes("escapes the repository")));
     assert.ok(result.failures.some((s) => s.includes("source line does not exist")));
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("decision records follow MADR, link amends both ways, and match the list (DEC-201)", () => {
+  const root = mkdtempSync(join(tmpdir(), "yoke-decisions-test-"));
+  const record = (id, meta, headings = ["Context and Problem Statement", "Decision Outcome"]) =>
+    `---\n${meta}\n---\n\n# ${id}：題名\n\n${headings.map((h) => `## ${h}\n\n本文\n`).join("\n")}`;
+  try {
+    mkdirSync(join(root, "docs/adr"), { recursive: true });
+    const row = (id, date) => `| [${id}](adr/${id}.md) | 題名 | ${date} |`;
+    writeFileSync(join(root, "docs/13-decisions-and-open-questions.md"), [row("DEC-1", "2026-12-01"), row("DEC-2", "2026-12-03")].join("\n") + "\n");
+    writeFileSync(join(root, "docs/adr/DEC-1.md"), record("DEC-1", "status: accepted\ndate: 2026-12-01\namended-by: [DEC-2]"));
+    writeFileSync(join(root, "docs/adr/DEC-2.md"), record("DEC-2", "status: accepted\ndate: 2026-12-02\namends: [DEC-1]"));
+    assert.deepEqual(validateDecisions(root).failures, ["docs/13: DEC-2 の日付 2026-12-03 がファイル（2026-12-02）と違う"]);
+    writeFileSync(join(root, "docs/adr/DEC-1.md"), record("DEC-1", "status: adopted\ndate: 2026-12-01", ["Decision Outcome", "Context and Problem Statement", "背景"]));
+    writeFileSync(join(root, "docs/adr/DEC-3.md"), record("DEC-3", "status: superseded by DEC-9\ndate: 2026-12-03"));
+    const failures = validateDecisions(root).failures.join("\n");
+    assert.match(failures, /DEC-1: status が不正/);
+    assert.match(failures, /DEC-1: 見出しの順が違う/);
+    assert.match(failures, /DEC-1: MADR にない見出し: ## 背景/);
+    assert.match(failures, /DEC-1: amended-by に DEC-2 を足す/);
+    assert.match(failures, /DEC-3: superseded by の DEC-9 がない/);
+    assert.match(failures, /docs\/13: DEC-3 の行がない/);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 

@@ -1,13 +1,15 @@
+---
+status: accepted
+date: 2026-11-28
+---
+
 # DEC-70：エージェントに紐づけたスキルを、起動時にそのセッションだけへ読み込む（Claude Code）
 
-- ステータス：採用
-- 日付：2026-11-28
-
-## 背景
+## Context and Problem Statement
 
 確認：`claude --plugin-dir <dir> plugin details yoke-session` で、テスト用のフォルダからスキルが読み込まれること（モデルは呼ばない）。fixture CLI の結合テスト（Claude Code で2件を読み込む・symlink をコピーしない・リポジトリと `~/.claude/skills` に書かない・Codex は未対応で引数に付けない）。未確認：実際の Claude Code の対話画面で `yoke-agent:<名前>` のスキルが呼ばれること
 
-## 決定
+## Decision Outcome
 
 経緯：アシスタントが「エージェントにスキルを紐づければ使える」と案内したが、DEC-29 までの動きでは紐づけは記録だけで、使えるのはCLIのスキルのフォルダへ配置したスキルだけだった。個人のフォルダ（`~/.claude/skills`）へ配置すると yoke の外も含む全セッションで有効になり、「このエージェントのスキル」にならない。ユーザーが対処（起動時に読み込む形への変更）を依頼。
 

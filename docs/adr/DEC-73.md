@@ -1,13 +1,16 @@
+---
+status: accepted
+date: 2026-11-28
+amended-by: [DEC-138]
+---
+
 # DEC-73：モデルの既定を設定で決める（Claude Code の初期値は sonnet）
 
-- ステータス：採用（タスクのモデルを [DEC-138](DEC-138.md) で優先順に追加）
-- 日付：2026-11-28
-
-## 背景
+## Context and Problem Statement
 
 確認：結合テスト（初期値 sonnet・起動時の指定・"" でCLIの既定・エージェントが先・CLIからの取得/変更/検証）
 
-## 決定
+## Decision Outcome
 
 ユーザー指示「設定でデフォルトのモデルを設定できるように。sonnet でいい」。
 
@@ -18,3 +21,7 @@
 **画面**：設定に「モデルの既定」カード（Claude Code は別名の候補つき）、エージェントのモデル欄の説明「空欄なら設定の既定（sonnet）」、アシスタントのモデル選択の説明。
 
 **yoke-cli**：`settings default-model [--cli …] [<モデル>]`（取得は read、変更は write）。「課題から作業を始める（AI）」のモデル（`aiDraftModel`）は別の設定のまま
+
+## More Information
+
+- ステータスの補足：採用（タスクのモデルを [DEC-138](DEC-138.md) で優先順に追加）

@@ -1,13 +1,16 @@
+---
+status: accepted
+date: 2026-11-28
+amended-by: [DEC-164]
+---
+
 # DEC-72：スキル画面から「登録したフォルダ」の解除ボタンを外す
 
-- ステータス：採用
-- 日付：2026-11-28
-
-## 背景
+## Context and Problem Statement
 
 確認：tsc・vitest。実データで解除→再登録で同じスキルIDに戻り、エージェントの起動計画に `--plugin-dir` が付くこと
 
-## 決定
+## Decision Outcome
 
 ユーザー指摘：解除を押すとそのフォルダのスキルが一覧から全部消えて紛らわしいので、なくてよい。
 

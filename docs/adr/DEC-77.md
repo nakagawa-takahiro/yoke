@@ -1,10 +1,13 @@
+---
+status: accepted
+date: 2026-11-28
+amends: [DEC-35, DEC-39, DEC-41]
+amended-by: [DEC-94, DEC-125, DEC-156, DEC-159, DEC-161, DEC-184]
+---
+
 # DEC-77：ストレスなく使えるようにする（使いやすさの監査の A〜C）
 
-- ステータス：採用
-- 日付：2026-11-28
-- 変更する判断：DEC-39（新しい作業の必須項目）、DEC-35（プロジェクトの作成の入口）、DEC-41（起動ダイアログの手順）の一部
-
-## 背景
+## Context and Problem Statement
 
 ユーザーの依頼「catnose さんの思想のように、とにかく使いやすい、使う上でストレスがないアプリにしたい。それ以外の機能拡充は一旦いい」。計画と監査は [docs/18-usability-plan.md](../18-usability-plan.md)。検証用ビルドを実機で操作した一次監査で、次のことが分かった。
 
@@ -15,7 +18,7 @@
 - 設定は最初に CLI の能力の表を開く（F7）。再起動するとダッシュボードに戻る（F9）。
 - 言葉が混ざり、注意書きが重なり、空の表示が二重になる（F11〜F16）。
 
-## 決定
+## Decision Outcome
 
 新しい機能は足さず、直す・減らす・既定にする・言い換えるに限る。
 
@@ -49,7 +52,7 @@
 
 **採らなかったもの**：管理用の5画面の統合（判断を待つ）、ワークスペースの右パネルとアシスタントの幅の調整（F10）、設定の検索、下書きの再起動後の保持（本文を localStorage に置かない方針を優先し、終了前の確認で補う）。
 
-## 確認
+### Confirmation
 
 - vitest 151件 PASS（追加：`isImeComposing`、`titleFromObjective`・`autoBranchName`、`quickProjectDraft`、`restorableRoute`）。`tsc --noEmit` PASS。
 - Rust 全テスト PASS（追加：`default_base_falls_back_to_current_branch_without_main_or_origin`）。`cargo fmt --check`・`clippy -D warnings` PASS。`tools/validate_package.py` PASS。
@@ -59,7 +62,11 @@
   - `main` のない api-server で、依頼文だけを書いて「作成して開始」→ `yoke/work-1128-1509`（feat/login から）を作って0.4秒で開始した。
   - ワークスペースで終了 → 再起動でワークスペースから始まる。設定は「一般」から開く。
 
-## 未確認・制約
+## More Information
+
+- 変更する判断：DEC-39（新しい作業の必須項目）、DEC-35（プロジェクトの作成の入口）、DEC-41（起動ダイアログの手順）の一部
+
+### Unverified Points and Constraints
 
 - 「フォルダを選んで始める」の、フォルダを選んだ後の流れ（macOS のフォルダ選択ダイアログは自動で操作できない）。分岐はコードと単体テストで確認した。
 - 起動ダイアログの「起動」（1段階）の実機操作。
