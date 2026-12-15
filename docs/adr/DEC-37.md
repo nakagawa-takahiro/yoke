@@ -10,7 +10,14 @@ amended-by: [DEC-53, DEC-134, DEC-163]
 
 ユーザー要望：「エディタみたいな使いやすさ（VS Code や vim のような）」。キー解釈・フォーカスの受け先・あいまい一致は純粋関数にして単体テスト（keymap.test.ts）。
 
+## Considered Options
+
+- VS Code と vim の操作感に合わせ、ナビは画面名を文字で並べるエクスプローラーにする（採用）
+- アイコンだけのアクティビティバーを作る
+
 ## Decision Outcome
+
+採用：「VS Code と vim の操作感に合わせる」。理由：「エディタみたいな使いやすさ（VS Code や vim のような）」というユーザー要望のため。
 
 VS Code と vim の操作感に合わせる。
 
@@ -23,6 +30,12 @@ VS Code と vim の操作感に合わせる。
 ### Confirmation
 
 IPCをモックしたヘッドレスChromeで、j/kによるダッシュボードの表・エクスプローラー・メモリ一覧の移動、/→入力→↓で結果へ、:とsplitでのコマンド検索、⌘Pのあいまい一致、?のキー一覧、⌘Bでの表示切替、端末にフォーカスしたときのTERMINAL表示を撮影して確認。実機のTauriウィンドウでのキー（⌘P・⌘B・⌘0・F1がネイティブメニューやWebViewに取られないか）は未確認
+
+## Pros and Cons of the Options
+
+### アイコンだけのアクティビティバーを作る
+
+- 悪い点：記号だけでは画面が分かりにくい。
 
 ## More Information
 

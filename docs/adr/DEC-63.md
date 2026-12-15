@@ -10,7 +10,14 @@ amended-by: [DEC-80, DEC-84, DEC-86, DEC-90]
 
 ユーザー依頼「docs/15 の CLI を実装」。
 
+## Considered Options
+
+- yoke-core に実行表を置き、画面のコマンドと同じ `Core` の関数を呼ぶ（採用）
+- `lib.rs` の `command!` とソケットで同じ表を使う（計画の案）
+
 ## Decision Outcome
+
+採用：「本体が `control.sock` を開き、`yoke-cli` が1行 JSON で要求を送る。実行表は yoke-core に置き、画面のコマンドと同じ `Core` の関数を呼ぶ」。
 
 `docs/15-cli-control-plan.md` の実装。本体が `<mode>/control.sock`（0600、同じuidだけ）を開き、`crates/yoke-cli`（clap）が1行JSONで要求を送る。契約は `docs/14-ipc-contract.md` の「CLI」節。
 
@@ -29,6 +36,12 @@ amended-by: [DEC-80, DEC-84, DEC-86, DEC-90]
 ### Confirmation
 
 yoke-core 191件PASS（実バイナリの e2e 3件：agent import の新規・更新・競合・検証・対象なしの終了コードと監査記録、plan→launch→wait→send --wait、wait の時間切れ、runのトークンからの act が確認待ち→拒否で5→許可・記憶で以後確認なし→runからの起動に親が記録される、承認待ちのrunへ送らない。ほかソケットの単体2件、ファイル形式6件、PATHリンク1件、同梱物1件）、yoke-cli 2件、clippy・fmt・tsc・vitest 115件 PASS。
+
+## Pros and Cons of the Options
+
+### `lib.rs` の `command!` とソケットで同じ表を使う
+
+- 悪い点：Tauri のコマンドは型付きの引数・`State` を持つマクロで、1つの表へ寄せると全コマンドの書き換えになる。
 
 ## More Information
 

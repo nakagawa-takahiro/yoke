@@ -9,7 +9,14 @@ date: 2026-11-27
 
 ユーザー要望：Git操作のときだけ別アプリへ行くのは嫌、yoke上で完結したい。
 
+## Considered Options
+
+- 変更レビューの操作バーでGit操作をする（採用）
+- lazygitをペインで開く
+
 ## Decision Outcome
+
+採用：「変更レビューの各リポジトリの上に操作バーを置き、日常のGit操作をyoke内で終えられるようにする」。理由：Git操作のときだけ別アプリへ行くのは嫌で、yoke上で完結したいため。
 
 別アプリへ移らずに日常のGit操作を終えられるようにする。
 
@@ -26,6 +33,12 @@ date: 2026-11-27
 ### Confirmation
 
 単体（ハンクの分割・1ハンクのパッチ・ハンクで扱わない差分・ログ/stash/差の読み取り・進行中の操作・コミットメッセージ）、結合テスト `git_operations_in_app_from_stage_to_push`（bareのorigin：ハンクのステージ/解除/破棄と古いIDの拒否、一覧にない・外のパスの拒否、未追跡のゴミ箱、コミット（メッセージの `$HOME`・バッククォートがそのまま）・amend、upstreamの設定つきpush、別クローンの変更をfetch→pull、ブランチ作成・切替、stash、mergeの競合→進行中の表示→続けない→中止、lazygitの起動）、vitest（表示の判断）。
+
+## Pros and Cons of the Options
+
+### lazygitをペインで開く
+
+- 悪い点：yokeの操作バーと同じことが2か所に並び、`:`・`q` などvimと意味の違うキーで混乱した（2026-11-27、ユーザーの画面での指摘）。
 
 ## More Information
 

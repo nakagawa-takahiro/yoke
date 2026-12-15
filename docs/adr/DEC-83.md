@@ -13,6 +13,8 @@ amended-by: [DEC-91, DEC-92]
 
 ## Decision Outcome
 
+採用：「プロジェクト詳細に「ファイル」タブを足し、設定されている場所とツリーを出す」。理由：中のファイルの一覧がなく、CLI の指示ファイルの有無は別の画面にあり、DEC-82 の「ファイルを見る」は基準フォルダの中しか探さず、基準フォルダのないプロジェクトでは開けなかったため。
+
 **設定されている場所**：基準フォルダと各リポジトリ（同じフォルダなら1つにまとめる）の場所と有無。直下にある CLI の指示・設定を並べる：Claude Code は CLAUDE.md・.claude/CLAUDE.md・CLAUDE.local.md・.claude の rules・skills・commands・agents・settings.json・settings.local.json・.mcp.json、Codex は AGENTS.md・AGENTS.override.md・.agents/skills・.codex/config.toml。実在するものだけを出し、CLAUDE.md と AGENTS.md は無いことも示す。どのファイルを読むかは CLI の仕様なので、一覧は各アダプタに置く。「読み込まれた」ことは示さない。
 
 **ツリー**：場所ごとに、開いたフォルダの直下だけを読む（1つのフォルダで2,000件まで）。フォルダが先、名前順。`.git` と `.DS_Store` は出さない。`.gitignore` の対象は薄く出す。Markdown・CSV・PDF・画像は同じタブの右に表示し（DEC-82 の表示。「ワークスペースで開く」もある）、ほかは nvim/vim で開く。行から nvim・Finder でも開ける。↑↓・j/k で移動、→←で開閉。開いていた場所と表示中のファイルは、画面を移動して戻っても保つ（アプリの実行中だけ）。
@@ -24,6 +26,10 @@ amended-by: [DEC-91, DEC-92]
 **安全**：`file_tree` は名前だけを返す。作業フォルダの外・`..`・`.git`・外を指す symlink は開かない（行は出すが押せない）。中身の読取は DEC-82 の種類だけ。作成・改名・削除は用意しない（読み取りだけ）。
 
 **yoke-cli**：`project places <id>`（読取）。ツリーは `ls` と同じなので用意しない。
+
+### Consequences
+
+- 良い点：基準フォルダの外のリポジトリでも、ファイル表示・エディタ・Finder・シェルが同じように使える。基準フォルダのないプロジェクトでも「ファイルを見る」で開ける。
 
 ### Confirmation
 

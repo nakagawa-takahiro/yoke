@@ -10,7 +10,14 @@ amended-by: [DEC-101, DEC-166, DEC-177]
 
 ユーザー要望：Claude Codeの画面がCLIそのままでMarkdownが読みにくい。Cursorやデスクトップ版Codexのように出力したい。
 
+## Considered Options
+
+- CLIはPTYで動かし、会話ログを読んで描画する（採用）
+- 構造化モードでCLIを起動する
+
 ## Decision Outcome
+
+採用：「CLIは今までどおりPTYで動かし、CLIが保存する会話ログを読んでチャット形式で描画する」。理由：Claude Codeの画面がCLIそのままでMarkdownが読みにくいため。
 
 Claude Code・Codexのペインを、Cursor・Codexデスクトップのようなチャット形式で表示する（既定）。⌃`・ペイン上部の［チャット｜端末］で端末表示に切り替えられる（runごとにこの端末へ保存）。
 
@@ -21,6 +28,10 @@ Claude Code・Codexのペインを、Cursor・Codexデスクトップのよう�
 **入力**：下の入力欄からEnterで送信（⇧Enterで改行、IME変換中は送らない）。送信は貼り付け（制御文字を除く）＋Enter を端末へ送る `session_send_prompt`。承認・入力待ちは入力欄の上と該当ツールに出し、「端末で操作」で端末表示へ切り替える（yokeから承認のキーは送らない）。会話ログがまだない間（最初の入力前・フォルダの信頼の確認など）は端末を出し、ログができたらチャットになる。
 
 **デモ**：デモモードでは、実際のログと同じ形式で書いた架空の会話（demo_conversations/）をパーサーに通して表示する
+
+### Consequences
+
+- 悪い点：会話ログの形式はCLIの内部形式で、版により変わりうる（知らない行は捨てる）。
 
 ### Confirmation
 

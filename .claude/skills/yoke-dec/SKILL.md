@@ -23,7 +23,7 @@ yoke の変更は、判断を1件1ファイルの ADR（`docs/adr/DEC-xx.md`）�
 - `## Decision Outcome`：1行目に「採用：「〇〇」。理由：〇〇。」。続けて選んだ方法と範囲。**ラベル**：で観点ごとに段落を分ける。互換性（DB スキーマの版、IPC の形）への影響。
   - `### Consequences`：良い点・悪い点。
   - `### Confirmation`：実施した検証を種類ごとに（Rust のテスト名、vitest、fixture、実アプリ・GUI で確かめた操作）。
-- `## Pros and Cons of the Options`（任意）：採用しなかった案ごとの良い点・悪い点。
+- `## Pros and Cons of the Options`（任意）：採用しなかった案ごとの良い点・悪い点。ユーザーが別の案を選んだなど、案の短所ではない理由は「採らなかった理由：」。
 - `## More Information` → `### Unverified Points and Constraints`：確かめていないこと（GUI を自動で操作できなかった、実 CLI での確認をしていない、など）を正直に書く。Linux や headless だけで確かめたことを macOS 実機で確かめたと書かない。
 
 ## 3. 一覧と状態を更新する

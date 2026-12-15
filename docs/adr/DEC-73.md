@@ -12,6 +12,8 @@ amended-by: [DEC-138]
 
 ## Decision Outcome
 
+採用：「設定に CLI ごとのモデルの既定（`defaultModelClaude` 初期値 `sonnet`・`defaultModelCodex`）を置く」。理由：ユーザー指示「設定でデフォルトのモデルを設定できるように。sonnet でいい」のため。
+
 ユーザー指示「設定でデフォルトのモデルを設定できるように。sonnet でいい」。
 
 **設定**：`defaultModelClaude`（初期値 `sonnet`）・`defaultModelCodex`（初期値 空＝CLIの既定）。検証はアシスタントのモデルと同じ（`valid_model`）。既存のデータには起動時の初期値の書き込み（INSERT OR IGNORE）で入る。

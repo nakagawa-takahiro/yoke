@@ -9,7 +9,14 @@ date: 2026-11-28
 
 memo。
 
+## Considered Options
+
+- 既存の送信のまま送り、組み込みの候補は確認した版の一覧をアダプタのデータとして持つ（採用）
+- 実行時に CLI 本体を解析して組み込みのコマンドを得る
+
 ## Decision Outcome
+
+採用：「スラッシュコマンドは既存の `session_send_prompt` のまま送り、yoke の入力欄で候補を出して完全な名前に補完してから送る」。理由：実 CLI で、貼り付けた `/help`・`/status` をコマンドとして実行することを確かめ、途中までの名前は補完候補の先頭が実行されるため。
 
 memo「チャット画面でスラッシュコマンドなどを使えるように」。
 
@@ -23,11 +30,22 @@ memo「チャット画面でスラッシュコマンドなどを使えるよう�
 
 **送信後**：`session_send_prompt` が `openTerminal`・`command` を返す。組み込みの ui のコマンド（引数があれば直接処理するもの、例 `/model opus` は除く）なら端末表示へ切り替え、トーストで知らせる（チャットからは画面が見えないため）。カスタム・知らない名前は切り替えない。
 
+### Consequences
+
+- 悪い点：`plugins/synced`（claude.ai から同期したプラグイン）と Codex のカスタムは候補に出ない（入力すれば送れる）。
+- 悪い点：使用中の版が確認した版と違えば、注記を出す。
+
 ### Confirmation
 
 実CLI（Claude Code 2.1.332・Codex 0.148.0、モデルを呼ばないコマンドだけ）、単体（Rust 8：一覧の妥当性・版の取り出し・名前の制限・frontmatter・スキル・端末切替の判定・重複、TS 4：補完の範囲・並び順・置換・Enter）、結合テスト `slash_commands_are_listed_and_ui_commands_switch_to_terminal`（入力を何度でも読む偽CLI：個人・作業フォルダの候補、本文を返さない、版の注記、`/help` が1行として端末へ届き openTerminal、`/model opus`・`/compact 要点だけ` は切り替えない）、GUI実機（検証用ビルド＋偽CLI＋架空の会話ログ：/ で候補と注記、/gu・/he の絞り込み、/he＋Enterで /help に補完して送信→端末表示へ切替とトースト、Tabで引数付きコマンドの補完、↓↓で選択、Escで閉じる）。
 
 **確認中の事故**：Codexの起動時の「更新しますか」画面に確認用のEnterが当たり `brew upgrade --cask codex` が始まった（更新前に止まり、Codexは0.148.0のまま。Homebrewの一覧の更新だけ行われた）。以後は起動画面に確認が出ていたら何も送らずに止めるようにした
+
+## Pros and Cons of the Options
+
+### 実行時に CLI 本体を解析する
+
+- 悪い点：内部形式で、版により変わる。
 
 ## More Information
 

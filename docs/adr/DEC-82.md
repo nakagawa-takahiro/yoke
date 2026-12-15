@@ -11,7 +11,15 @@ amended-by: [DEC-83, DEC-87, DEC-91, DEC-112, DEC-186]
 
 ユーザーの依頼「ファイルを開いて中身を見るとき、markdown や pdf、csv などが見やすいようになっていれば嬉しい」。Yoke だけで作業を済ませられるかの確認で出た要望。これまでファイルを開く先は nvim/vim のペイン（DEC-51）か外部エディタだけで、PDF・画像は yoke の中で見られなかった。機能の拡充は保留中（docs/18）だが、ユーザーの最新の指示を優先する。画面やナビは増やさず、既存のペインと導線に足す。
 
+## Considered Options
+
+- 読み取り専用のペイン「ファイル」で、Markdown・CSV・PDF・画像を読みやすく表示する（PDF は pdf.js）（採用）
+- WKWebView の PDF 表示を iframe で使う
+- CodeMirror 等の編集画面を作る
+
 ## Decision Outcome
+
+採用：「読み取り専用のペイン「ファイル」で、Markdown・CSV・PDF・画像を読みやすく表示する」。理由：これまでファイルを開く先は nvim/vim のペインか外部エディタだけで、PDF・画像は yoke の中で見られなかったため。
 
 **ペイン「ファイル」**：読み取り専用。種類は Markdown（md・markdown・mdx）、CSV（csv・tsv）、PDF、画像（png・jpg・jpeg・gif・webp・svg）だけ。編集は「nvimで編集」、PDF・画像は「Finderで表示」。
 
@@ -30,8 +38,6 @@ amended-by: [DEC-83, DEC-87, DEC-91, DEC-112, DEC-186]
 
 **CSP**：`connect-src` に `'self'` を足す（pdf.js が同梱の文字対応表・標準フォントを読むため。外部へは接続できない）。`frame-src`・`object-src` は `'none'` のまま。WebAssembly は許可せず、pdf.js は JavaScript 版の復号を使う。
 
-**代替案**：WKWebView の PDF 表示を iframe で使う案は、`frame-src` を開くことになるため採らない。CodeMirror 等の編集画面は作らない（DEC-51 のとおり編集は利用者の nvim）。
-
 **yoke-cli**：同じ操作は用意しない。画面の配置の操作であり（DEC-69 の対象外）、ファイルの中身は CLI から直接読める。
 
 ### Confirmation
@@ -39,6 +45,16 @@ amended-by: [DEC-83, DEC-87, DEC-91, DEC-112, DEC-186]
 - Rust：単体2件（種類・中身の照合）、結合 `file_view_reads_only_supported_files_inside_the_workspace`。
 - vitest：文字コード・CSV・相対リンク・並べ替え・配置と復元・参照の判定。
 - 実機（検証用の別identifierのデバッグビルド、macOS 15.4.1、AX操作とウィンドウの撮影）：選択画面、Markdown（表・画像・frontmatter・HTMLの無視・外部画像を読まない）、見出しへの移動、文書リンクと戻る、自動更新、削除の表示、Shift_JISのCSV 5万行と並べ替え、PDF 30ページ（埋め込みなしの日本語フォント・標準フォント）のページ送りと拡大、壊れたPDF、画像、再起動後の復元、ライト／ダーク（PDFはライトのみ）。
+
+## Pros and Cons of the Options
+
+### WKWebView の PDF 表示を iframe で使う
+
+- 悪い点：`frame-src` を開くことになる。
+
+### CodeMirror 等の編集画面を作る
+
+- 悪い点：DEC-51 のとおり、編集は利用者の nvim で行う。
 
 ## More Information
 
