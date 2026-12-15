@@ -16,7 +16,7 @@
 | [11-acceptance-and-testing.md](11-acceptance-and-testing.md) | 受け入れ条件 |
 | [12-references.md](12-references.md) | 公式資料と確認範囲 |
 | [13-decisions-and-open-questions.md](13-decisions-and-open-questions.md) | 既定値、実装時の判断（DEC）の一覧、未検証事項 |
-| [adr/](adr/TEMPLATE.md) | 実装時の判断記録（ADR形式、1件1ファイル `DEC-xx.md`） |
+| [adr/](adr/TEMPLATE.md) | 実装時の判断記録（MADR形式、1件1ファイル `DEC-xx.md`。DEC-201） |
 | [14-ipc-contract.md](14-ipc-contract.md) | Tauriのコマンド契約 |
 | [15-requirements-traceability.md](15-requirements-traceability.md) | 要件と検証の対応 |
 | [15-cli-control-plan.md](15-cli-control-plan.md) | yoke-cli（スクリプト・AIからの操作）の方針 |

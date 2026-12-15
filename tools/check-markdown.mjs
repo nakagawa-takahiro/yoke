@@ -5,6 +5,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { extractCommands } from "./lib/doc-model.mjs";
+import { validateDecisions } from "./lib/decisions.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SKIP = new Set([".git", ".private", ".public", ".dev-data", ".venv", "node_modules", "target", "dist", "gen", "__pycache__"]);
@@ -105,7 +106,9 @@ export function validateIpcDescriptions(root) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const result = validateMarkdown(ROOT);
   result.failures.push(...validateIpcDescriptions(ROOT));
+  const decisions = validateDecisions(ROOT);
+  result.failures.push(...decisions.failures);
   for (const error of result.failures) console.error(error);
-  if (!result.failures.length) console.log(`Markdown references and anchors: ${result.links} passed; IPC descriptions match registered arguments`);
+  if (!result.failures.length) console.log(`Markdown references and anchors: ${result.links} passed; IPC descriptions match registered arguments; ${decisions.count} decision records (MADR) match the list`);
   process.exitCode = result.failures.length ? 1 : 0;
 }

@@ -1,13 +1,23 @@
+---
+status: accepted
+date: 2026-11-27
+amended-by: [DEC-80, DEC-84, DEC-86, DEC-90]
+---
+
 # DEC-63：yoke-cli（制御ソケット）
 
-- ステータス：採用
-- 日付：2026-11-27
-
-## 背景
+## Context and Problem Statement
 
 ユーザー依頼「docs/15 の CLI を実装」。
 
-## 決定
+## Considered Options
+
+- yoke-core に実行表を置き、画面のコマンドと同じ `Core` の関数を呼ぶ（採用）
+- `lib.rs` の `command!` とソケットで同じ表を使う（計画の案）
+
+## Decision Outcome
+
+採用：「本体が `control.sock` を開き、`yoke-cli` が1行 JSON で要求を送る。実行表は yoke-core に置き、画面のコマンドと同じ `Core` の関数を呼ぶ」。
 
 `docs/15-cli-control-plan.md` の実装。本体が `<mode>/control.sock`（0600、同じuidだけ）を開き、`crates/yoke-cli`（clap）が1行JSONで要求を送る。契約は `docs/14-ipc-contract.md` の「CLI」節。
 
@@ -23,10 +33,18 @@
 
 **同梱**：`externalBin` に `yoke-cli`（`prepare-bridge.mjs` でビルド・コピー）。設定画面の「PATH に入れる」は確認画面のあと `~/.local/bin/yoke-cli` へシンボリックリンクを作り、既存のファイル・別の場所を指すリンクは置き換えない。スキル画面に「yoke-cli のスキルを追加」（管理スキルとして追加し、配置は既存の手順）、エージェント画面に「ひな形から作成（yoke 操作）」（Claude Code、`--allowedTools Bash(yoke-cli:*)`。保存前に内容を確認できる下書きにする）
 
-## 確認
+### Confirmation
 
 yoke-core 191件PASS（実バイナリの e2e 3件：agent import の新規・更新・競合・検証・対象なしの終了コードと監査記録、plan→launch→wait→send --wait、wait の時間切れ、runのトークンからの act が確認待ち→拒否で5→許可・記憶で以後確認なし→runからの起動に親が記録される、承認待ちのrunへ送らない。ほかソケットの単体2件、ファイル形式6件、PATHリンク1件、同梱物1件）、yoke-cli 2件、clippy・fmt・tsc・vitest 115件 PASS。
 
-## 未確認・制約
+## Pros and Cons of the Options
+
+### `lib.rs` の `command!` とソケットで同じ表を使う
+
+- 悪い点：Tauri のコマンドは型付きの引数・`State` を持つマクロで、1つの表へ寄せると全コマンドの書き換えになる。
+
+## More Information
+
+### Unverified Points and Constraints
 
 Tauri実機での確認ダイアログ・設定画面・workspace open/arrange の画面反映、`npm run build` で作ったyoke.appに yoke-cli が同梱されること、実際のClaude Codeから `yoke-cli` を呼ぶこと（`--allowedTools` の指定はローカルの `claude --help` で存在だけ確認）、Codexで `yoke-cli` だけを許可する方法

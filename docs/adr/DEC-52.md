@@ -1,13 +1,18 @@
+---
+status: accepted
+date: 2026-11-27
+amended-by: [DEC-79]
+---
+
 # DEC-52：課題をyoke内で見る
 
-- ステータス：採用
-- 日付：2026-11-27
-
-## 背景
+## Context and Problem Statement
 
 memo：issuesをこのアプリ内で見れるように。ユーザーの回答「githubとbacklogは一旦大丈夫です」を「両方を読むだけで」と解釈。
 
-## 決定
+## Decision Outcome
+
+採用：「プロジェクト詳細の「課題」タブで、GitHub と Backlog の課題を読むだけで表示する」。理由：ユーザーの回答「githubとbacklogは一旦大丈夫です」を「両方を読むだけで」と解釈したため。
 
 プロジェクト詳細に「課題」タブ。
 
@@ -21,10 +26,16 @@ memo：issuesをこのアプリ内で見れるように。ユーザーの回答�
 
 **読むだけ**：コメント・クローズ等の書き込みはしない（外部への送信なので別の作業にする）。本文はDBに保存しない
 
-## 確認
+### Consequences
+
+- 悪い点：コメント・クローズ等の書き込みはできない（外部への送信なので別の作業にする）。
+
+### Confirmation
 
 単体（gh・Backlogの一覧の解析、URLの符号化、プロジェクトキーの検証）、結合テスト `issues_are_listed_from_project_repos_with_related_tasks`（偽のgh：プロジェクトのリポジトリだけ・検索語は1つの引数・`--assignee @me`・PRのブランチ・関連するタスク・詳細の本文とコメント・不正な指定の拒否、Backlogのプロジェクトキーの設定と検証）、vitest。実gh（2.45.0）で、使う項目名（issue：number・title・state・labels・assignees・author・updatedAt・url、PR：＋isDraft・headRefName）がプロジェクトのリポジトリで通ることを確認（件数と項目名だけ見た。1リポジトリはghのアカウントから見えずエラー）。
 
-## 未確認・制約
+## More Information
+
+### Unverified Points and Constraints
 
 Backlog APIでの実際の一覧の取得、GUIでの操作
