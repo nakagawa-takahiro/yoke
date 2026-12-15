@@ -12,6 +12,8 @@ amended-by: [DEC-122]
 
 ## Decision Outcome
 
+採用：「起動ごとに `--settings` でhooksとstatusLineを追加し、OTelは環境変数で指定する」。
+
 起動ごとに `--settings <runtime/<run>/claude-settings.json>`（0600）でhooksとstatusLineを追加し、OTelは環境変数（metricsのみ、`OTEL_EXPORTER_OTLP_METRICS_*`、`x-yoke-token`ヘッダ、`yoke.run_id` resource attribute）で指定。既存の設定ファイルは書き換えない
 
 ### Confirmation

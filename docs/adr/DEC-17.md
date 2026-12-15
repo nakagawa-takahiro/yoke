@@ -11,4 +11,10 @@ date: 2026-11-25
 
 ## Decision Outcome
 
+採用：「macOS通知は `mac-notification-sys` でクリックを待ち、クリック時に該当runへ移動する」。
+
 macOS通知は `mac-notification-sys` でクリックを待ち、クリック時に該当runへ移動。閉じる操作では何もしない。開発起動ではバンドルIDがないため別アプリ名義で表示される
+
+### Consequences
+
+- 悪い点：開発起動ではバンドルIDがないため、別アプリ名義で表示される。
