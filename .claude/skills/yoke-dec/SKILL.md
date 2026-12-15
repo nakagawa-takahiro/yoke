@@ -12,13 +12,19 @@ yoke の変更は、判断を1件1ファイルの ADR（`docs/adr/DEC-xx.md`）�
 - 次の番号は、`docs/adr/` にあるファイルと `docs/13-decisions-and-open-questions.md` の一覧の両方を見て、大きいほうの次にする。作業ツリーに未コミットの DEC があることがあるので、`git status` でも確かめる。
 - 小さな手直し（前の DEC の不具合修正や表示の微調整）は、新しい DEC にせず、元の DEC の「確認」「未確認・制約」に追記してもよい。迷ったら新しい DEC にする。
 
-## 2. ADR を書く（`docs/adr/TEMPLATE.md` の形）
+## 2. ADR を書く（`docs/adr/TEMPLATE.md` の形。MADR 4.0、DEC-201）
 
-- 題名：`# DEC-xx：<何を決めたか>`。ステータス・日付・変更する判断（前の DEC の一部を変えるならその番号）。
-- 背景：ユーザーの依頼・指摘（言葉どおりに短く）、関係する要件（FR・AC・画面ID）、確認した環境（CLI の版など）。
-- 決定：選んだ方法と範囲。**ラベル**：で観点ごとに段落を分ける。採用しなかった案と理由、互換性（DB スキーマの版、IPC の形）への影響。
-- 確認：実施した検証を種類ごとに（Rust のテスト名、vitest、fixture、実アプリ・GUI で確かめた操作）。
-- 未確認・制約：確かめていないこと（GUI を自動で操作できなかった、実 CLI での確認をしていない、など）を正直に書く。Linux や headless だけで確かめたことを macOS 実機で確かめたと書かない。
+見出しは英語（テンプレートのまま）、本文は日本語。
+
+- front matter：`status`（新しい判断は `accepted`。案のままなら `proposed`）と `date`。前の DEC の一部を変えるなら `amends: [DEC-yy]` を書き、**前の DEC の `amended-by` にも自分の番号を足す**。全体を置き換えるなら、前の DEC の status を `superseded by DEC-xx` にする。関係する DEC は `related`。
+- 題名：`# DEC-xx：<何を決めたか>`。
+- `## Context and Problem Statement`：ユーザーの依頼・指摘（言葉どおりに短く）、関係する要件（FR・AC・画面ID）、確認した環境（CLI の版など）。
+- `## Considered Options`：検討した案を箇条書きで（採用した案に「（採用）」）。
+- `## Decision Outcome`：1行目に「採用：「〇〇」。理由：〇〇。」。続けて選んだ方法と範囲。**ラベル**：で観点ごとに段落を分ける。互換性（DB スキーマの版、IPC の形）への影響。
+  - `### Consequences`：良い点・悪い点。
+  - `### Confirmation`：実施した検証を種類ごとに（Rust のテスト名、vitest、fixture、実アプリ・GUI で確かめた操作）。
+- `## Pros and Cons of the Options`（任意）：採用しなかった案ごとの良い点・悪い点。ユーザーが別の案を選んだなど、案の短所ではない理由は「採らなかった理由：」。
+- `## More Information` → `### Unverified Points and Constraints`：確かめていないこと（GUI を自動で操作できなかった、実 CLI での確認をしていない、など）を正直に書く。Linux や headless だけで確かめたことを macOS 実機で確かめたと書かない。
 
 ## 3. 一覧と状態を更新する
 
@@ -38,7 +44,7 @@ IPCの引数・点検メモの一覧は `npm run docs:generate`、図のソー�
 ```
 npm run check:i18n      # 利用者に見える文言は tr("日本語", "English") / tr!・trf!
 npm run check:components  # 設計書（docs/components/）とコードのずれ（パス・関数・IPC・呼び名・ID・新しい画面ファイル）
-npm run check:docs       # リンク・見出し・IPC引数・Schema・現行DB/ER・図
+npm run check:docs       # リンク・見出し・IPC引数・Schema・現行DB/ER・図・判断記録（MADR の形・amends の往復・一覧）
 npm run test:tooling     # 文書検査と開発/公開ツールの回帰テスト
 npm run typecheck
 npm run test:web

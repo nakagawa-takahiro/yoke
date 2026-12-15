@@ -1,9 +1,11 @@
+---
+status: accepted
+date: 2026-11-29
+---
+
 # DEC-88：同じデータを2つのyokeで開かず、消えたプロセスの警告を片付ける
 
-- ステータス：採用
-- 日付：2026-11-29（2026-12-02 に main へ取り込み）
-
-## 背景
+## Context and Problem Statement
 
 2026-11-29 14:56、release版の `yoke.app` でセッションが動いている間に、開発版（`target/debug/yoke`）が同じデータフォルダで起動した。起動時の復旧処理（`recover_after_restart`）が、先に起動したyokeの管理中のセッションまで `lost` にし、「前回起動したプロセスがまだ動いています」を出した。
 
@@ -12,7 +14,14 @@
 
 対象：AC-11（以前のrunを稼働中と誤表示せず、他PIDをkillしない）、SES-05。
 
-## 決定
+## Considered Options
+
+- データフォルダの `instance.lock` を flock で排他にし、取れなければ理由を知らせて終了する（採用）
+- 2つ目を「復旧だけ省いて動かす」
+
+## Decision Outcome
+
+採用：「データフォルダの `instance.lock` を flock で排他にし、取れなければDBにも復旧処理にも触れず、理由を知らせて終了する」。理由：2つ目の yoke の起動時の復旧処理が、先に起動した yoke の管理中のセッションまで `lost` にし、警告の「残ったプロセスを終了」が稼働中のセッションを止め得たため。
 
 **二重起動**：データフォルダ（`real`・`demo` それぞれ）の `instance.lock` を flock で排他にし、DBを開く前に取る。取れなければDBにも復旧処理にも触れず、理由をダイアログで知らせて終了する（終了コード1）。
 
@@ -34,7 +43,12 @@
 - モードの切替では、呼ぶキー（DEC-108）とメニューの言語も切替先に合わせる。切替に失敗したら、今のデータの言語へ戻す。
 - 一括再開（DEC-107）の「途切れた」印は、2つ目の yoke が起動しても付かない（復旧処理に触れないため）。
 
-## 確認
+### Consequences
+
+- 良い点：flock はプロセスが落ちると OS が外すので、強制終了の後に残ったファイルで起動できなくなることはない。
+- 悪い点：開発版を並べて動かすときは `YOKE_DATA_DIR` で保存先を分ける必要がある。
+
+### Confirmation
 
 - unit：`second_lock_is_refused_until_the_first_is_released`、`a_child_process_does_not_keep_the_lock`、`a_yoke_without_the_lock_is_found_by_its_socket`。
 - 結合：`second_yoke_is_refused_and_leaves_live_runs_alone`、`leftover_warning_clears_when_the_process_is_gone`、既存の再起動復旧に「生きている間は警告を消さない」を追加。
@@ -42,7 +56,17 @@
 
 - 2026-12-02：別プロセスがロックを持つ間は開けず DB も作らない（約2秒待つ）、持ち主を SIGKILL すると開ける、待つ間に終われば開ける、ロックを持たない以前の版は制御ソケットで見分ける（応答している場合と、止まって応答していない場合）、残ったソケットのファイルだけなら開ける（`seed_gui` と別プロセスで確認。窓は出していない）。
 
-## 未確認・制約
+## Pros and Cons of the Options
+
+### 2つ目を「復旧だけ省いて動かす」
+
+- 悪い点：自動化・書込みの復旧・保持期間の処理も両方で走る。
+
+## More Information
+
+- 日付の補足：（2026-12-02 に main へ取り込み）
+
+### Unverified Points and Constraints
 
 - ダイアログの見た目と、OKを押した後の終了（画面収録・アクセシビリティの許可なし）。
 - デモ/実データの切替の実機操作。

@@ -1,6 +1,6 @@
 # yoke — 開発指示
 
-アプリ名は **yoke**（仕様の仮称 Agent Harbor）。実装状況は `IMPLEMENTATION_STATUS.md`、実装時の判断は `docs/adr/DEC-xx.md`（ADR形式、一覧は `docs/13-decisions-and-open-questions.md`）を参照。
+アプリ名は **yoke**（仕様の仮称 Agent Harbor）。実装状況は `IMPLEMENTATION_STATUS.md`、実装時の判断は `docs/adr/DEC-xx.md`（MADR形式、一覧は `docs/13-decisions-and-open-questions.md`）を参照。
 
 このリポジトリは実装済みのmacOS向けデスクトップアプリです。開発環境・データ分離・検証は CONTRIBUTING.md、資料の入口は docs/INDEX.md。回答・ドキュメントは日本語を基本とし、利用者向けの文言は日英をそろえます。
 
